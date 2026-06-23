@@ -156,9 +156,6 @@ p {
   color: var(--text);
 }
 .logo:hover { color: var(--text); }
-.logo-word { display: inline-flex; align-items: baseline; }
-.logo-word b { font-weight: 800; }
-.logo-dot { color: var(--brand); }
 
 .nav-desktop {
   display: flex;

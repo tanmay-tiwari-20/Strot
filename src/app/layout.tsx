@@ -16,6 +16,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Strot — Tech Communities Operating System",
   description: "Host, gather, and build. The sleek operating system for tech communities, hackathons, and developer meetups.",
+  icons: { icon: "/strot-mark.png", shortcut: "/strot-mark.png", apple: "/strot-mark.png" },
 };
 
 export default function RootLayout({

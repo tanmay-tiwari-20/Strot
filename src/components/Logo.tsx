@@ -1,44 +1,31 @@
-import React from 'react';
+import Image from 'next/image';
+
+// Intrinsic dimensions of the trimmed brand assets in /public
+const LOCKUP = { src: '/strot-logo.png', w: 911, h: 324 }; // mark + "Strot." wordmark
+const MARK = { src: '/strot-mark.png', w: 233, h: 324 };    // diamond "S" only
 
 /**
- * Strot brand mark — a rounded cobalt diamond with an angular "S" cut,
- * echoing the supplied logo. Pure SVG so it scales crisply at any size.
+ * Strot brand mark only (the diamond "S"), sized by height in px.
+ * Uses the real logo asset from /public.
  */
 export function LogoMark({ size = 28 }: { size?: number }) {
   return (
-    <svg
-      width={size}
+    <Image
+      src={MARK.src}
+      alt="Strot"
+      width={Math.round((size * MARK.w) / MARK.h)}
       height={size}
-      viewBox="0 0 100 100"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-      style={{ display: 'block', flexShrink: 0 }}
-    >
-      {/* Rounded diamond (square rotated 45°) */}
-      <rect
-        x="17"
-        y="17"
-        width="66"
-        height="66"
-        rx="15"
-        transform="rotate(45 50 50)"
-        fill="var(--brand, #3B5BFF)"
-      />
-      {/* Angular S in negative space (white) */}
-      <path
-        d="M63 35 L41 35 L41 49 L59 49 L59 65 L37 65"
-        stroke="#FFFFFF"
-        strokeWidth="11"
-        strokeLinecap="square"
-        strokeLinejoin="miter"
-        fill="none"
-      />
-    </svg>
+      priority
+      style={{ display: 'block', width: 'auto', height: size, flexShrink: 0 }}
+    />
   );
 }
 
-/** Full lockup: mark + "Strot." wordmark. */
+/**
+ * Full Strot logo. By default renders the complete lockup image
+ * (mark + wordmark). Pass showWord={false} for the mark only.
+ * `size` controls the rendered height in px.
+ */
 export default function Logo({
   size = 28,
   showWord = true,
@@ -46,15 +33,24 @@ export default function Logo({
   size?: number;
   showWord?: boolean;
 }) {
+  if (!showWord) {
+    return (
+      <span className="logo">
+        <LogoMark size={size} />
+      </span>
+    );
+  }
+
   return (
     <span className="logo">
-      <LogoMark size={size} />
-      {showWord && (
-        <span className="logo-word">
-          <b>Strot</b>
-          <span className="logo-dot">.</span>
-        </span>
-      )}
+      <Image
+        src={LOCKUP.src}
+        alt="Strot"
+        width={Math.round((size * LOCKUP.w) / LOCKUP.h)}
+        height={size}
+        priority
+        style={{ display: 'block', width: 'auto', height: size }}
+      />
     </span>
   );
 }
