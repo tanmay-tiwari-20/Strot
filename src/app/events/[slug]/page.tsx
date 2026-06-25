@@ -223,25 +223,18 @@ export default function EventDetailPage() {
   return (
     <div style={{ flexGrow: 1, paddingBottom: '6rem' }}>
       {/* Large Banner Cover */}
-      <div style={{ width: '100%', height: 'clamp(220px, 38vw, 360px)', position: 'relative', overflow: 'hidden', borderBottom: '1px solid var(--border)' }}>
+      <div style={{ width: '100%', height: 'clamp(200px, 35vw, 340px)', position: 'relative', overflow: 'hidden' }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={event.banner} alt={event.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-        <div style={{
-          position: 'absolute',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          background: 'linear-gradient(to top, rgba(10,11,15,0.96) 0%, rgba(10,11,15,0) 100%)',
-          padding: '2rem 0',
-        }}>
-          <div className="container">
-            <span className={`badge badge-${event.type}`} style={{ marginBottom: '0.75rem' }}>{event.type}</span>
-            <h1 style={{ fontSize: 'clamp(1.6rem, 5vw, 2.5rem)', fontWeight: 820, letterSpacing: '-0.04em', lineHeight: '1.1', color: '#fff' }}>{event.title}</h1>
-          </div>
-        </div>
       </div>
 
-      <div className="container" style={{ paddingTop: '3rem' }}>
+      <div className="container" style={{ paddingTop: '2.5rem' }}>
+        <div style={{ marginBottom: '2rem' }}>
+          <span className={`badge badge-${event.type}`} style={{ marginBottom: '0.5rem' }}>{event.type}</span>
+          <h1 style={{ fontSize: 'clamp(1.6rem, 5vw, 2.4rem)', fontWeight: 800, letterSpacing: '-0.04em', lineHeight: '1.1', color: 'var(--text)' }}>
+            {event.title}
+          </h1>
+        </div>
         <div className="event-detail-layout">
 
           {/* Left Column: Details, Agenda, Submissions */}

@@ -126,7 +126,7 @@ function LoginForm() {
               className="btn btn-secondary btn-sm" 
               style={{ justifyContent: 'flex-start', fontSize: '0.8rem' }}
             >
-              <Shield size={14} style={{ color: '#C084FC' }} /> Login as Organizer (Alex)
+              <Shield size={14} style={{ color: 'var(--muted)' }} /> Login as Organizer (Alex)
             </button>
             <button 
               type="button" 
@@ -134,7 +134,7 @@ function LoginForm() {
               className="btn btn-secondary btn-sm" 
               style={{ justifyContent: 'flex-start', fontSize: '0.8rem' }}
             >
-              <User size={14} style={{ color: '#60A5FA' }} /> Login as Attendee (Devin)
+              <User size={14} style={{ color: 'var(--muted)' }} /> Login as Attendee (Devin)
             </button>
           </div>
           <span style={{ fontSize: '0.65rem', color: 'var(--muted)', display: 'block', textAlign: 'center', marginTop: '0.75rem' }}>

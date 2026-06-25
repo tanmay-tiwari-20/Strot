@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Header from "@/components/Header";
+import Logo from "@/components/Logo";
+import Link from "next/link";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -36,17 +38,52 @@ export default function RootLayout({
         </main>
         <footer style={{
           borderTop: '1px solid var(--border)',
-          padding: '2rem 0',
+          padding: '2.5rem 0 1.75rem 0',
           backgroundColor: 'var(--background)',
           color: 'var(--muted)',
           fontSize: '0.8rem',
+          marginTop: 'auto',
         }}>
-          <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-            <div>&copy; {new Date().getFullYear()} Strot Inc. All rights reserved.</div>
-            <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-              <a href="/api/seed?force=true" style={{ color: 'var(--muted)', textDecoration: 'underline' }}>Seed Database</a>
-              <span>&bull;</span>
-              <span>Built like a startup product</span>
+          <div className="container">
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '1.25rem',
+              paddingBottom: '1.25rem',
+              borderBottom: '1px solid var(--border)',
+              marginBottom: '1.25rem',
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap' }}>
+                <Logo size={18} />
+                <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+                  <Link href="/events" className="nav-link">Discover</Link>
+                  <span style={{ color: 'var(--border)' }}>|</span>
+                  <span style={{ color: 'var(--faint)', cursor: 'default' }}>Pricing</span>
+                  <span style={{ color: 'var(--border)' }}>|</span>
+                  <span style={{ color: 'var(--faint)', cursor: 'default' }}>Help</span>
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '1.25rem' }}>
+                <span style={{ fontSize: '0.75rem', color: 'var(--faint)' }}>Host tech gatherings and build communities</span>
+              </div>
+            </div>
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '0.75rem',
+              fontSize: '0.75rem',
+              color: 'var(--faint)',
+            }}>
+              <div>&copy; {new Date().getFullYear()} Strot Inc. All rights reserved.</div>
+              <div style={{ display: 'flex', gap: '0.75rem' }}>
+                <span>Terms of Service</span>
+                <span>&bull;</span>
+                <span>Privacy Policy</span>
+              </div>
             </div>
           </div>
         </footer>

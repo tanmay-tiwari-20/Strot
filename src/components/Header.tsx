@@ -88,7 +88,7 @@ export default function Header() {
         {/* Desktop navigation */}
         <nav className="nav-desktop">
           <Link href="/events" className={`nav-link ${pathname === '/events' ? 'active' : ''}`}>
-            Explore
+            Discover Events
           </Link>
 
           {isOrganizer && (
@@ -109,12 +109,12 @@ export default function Header() {
                 aria-label="Notifications"
                 style={{ position: 'relative', display: 'flex', alignItems: 'center' }}
               >
-                <Bell size={20} />
+                <Bell size={18} />
                 {unreadCount > 0 && (
                   <span style={{
                     position: 'absolute', top: '-4px', right: '-4px',
-                    background: 'var(--brand)', color: '#fff', fontSize: '0.6rem',
-                    borderRadius: '50%', width: '16px', height: '16px',
+                    background: 'var(--danger)', color: '#fff', fontSize: '0.6rem',
+                    borderRadius: '50%', width: '15px', height: '15px',
                     display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700,
                   }}>
                     {unreadCount}
@@ -124,22 +124,22 @@ export default function Header() {
 
               {showNotifications && (
                 <div style={{
-                  position: 'absolute', top: '44px', right: '0', width: '340px',
-                  background: 'rgba(255, 255, 255, 0.96)', backdropFilter: 'blur(20px)',
-                  border: '1px solid var(--border)', borderRadius: '16px',
-                  boxShadow: '0 16px 40px rgba(15, 23, 42, 0.18)', padding: '1.25rem',
-                  zIndex: 200, maxHeight: '400px', overflowY: 'auto',
+                  position: 'absolute', top: '38px', right: '0', width: '320px',
+                  background: 'var(--surface)',
+                  border: '1px solid var(--border-strong)', borderRadius: '12px',
+                  boxShadow: 'var(--shadow-md)', padding: '1rem',
+                  zIndex: 200, maxHeight: '350px', overflowY: 'auto',
                 }}>
-                  <h4 style={{ fontSize: '0.875rem', marginBottom: '0.75rem' }}>Notifications</h4>
+                  <h4 style={{ fontSize: '0.85rem', marginBottom: '0.75rem', fontWeight: 700 }}>Notifications</h4>
                   {notifications.length === 0 ? (
-                    <p style={{ fontSize: '0.8rem', textAlign: 'center', padding: '1rem 0' }}>No notifications yet</p>
+                    <p style={{ fontSize: '0.75rem', textAlign: 'center', padding: '1rem 0', color: 'var(--muted)' }}>No notifications yet</p>
                   ) : (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                       {notifications.map((notif) => (
                         <div key={notif._id} style={{ borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem', opacity: notif.read ? 0.6 : 1 }}>
-                          <h5 style={{ fontSize: '0.8rem', fontWeight: 650, color: 'var(--text)' }}>{notif.title}</h5>
-                          <p style={{ fontSize: '0.75rem', color: 'var(--muted)', marginTop: '0.15rem' }}>{notif.message}</p>
-                          <span style={{ fontSize: '0.65rem', color: 'var(--faint)', display: 'block', marginTop: '0.25rem' }}>
+                          <h5 style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text)' }}>{notif.title}</h5>
+                          <p style={{ fontSize: '0.72rem', color: 'var(--muted)', marginTop: '0.15rem' }}>{notif.message}</p>
+                          <span style={{ fontSize: '0.625rem', color: 'var(--faint)', display: 'block', marginTop: '0.25rem' }}>
                             {new Date(notif.createdAt).toLocaleDateString()}
                           </span>
                         </div>
@@ -150,9 +150,9 @@ export default function Header() {
               )}
 
               <span style={{
-                fontSize: '0.8rem', color: 'var(--muted)', display: 'flex', alignItems: 'center',
-                gap: '0.4rem', background: 'var(--fill)', padding: '0.35rem 0.7rem',
-                borderRadius: '9999px', border: '1px solid var(--border)',
+                fontSize: '0.82rem', color: 'var(--text)', display: 'flex', alignItems: 'center',
+                gap: '0.4rem', background: 'var(--fill)', padding: '0.35rem 0.75rem',
+                borderRadius: '8px', fontWeight: 600,
               }}>
                 <User size={14} /> {currentUser.name}
               </span>
@@ -168,8 +168,8 @@ export default function Header() {
               </button>
             </div>
           ) : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-              <Link href="/login" className="nav-link">Login</Link>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <Link href="/login" className="btn btn-secondary btn-sm">Login</Link>
               <Link href="/signup" className="btn btn-primary btn-sm">Sign Up</Link>
             </div>
           )}

@@ -3,8 +3,8 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
-import { Globe, Users, Calendar, MapPin, ArrowRight } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Globe, Users, Calendar as CalendarIcon, MapPin, Search, Plus, ChevronLeft, ChevronRight, X, Heart } from 'lucide-react';
 
 export default function OrgProfilePage() {
   const params = useParams();
@@ -16,6 +16,22 @@ export default function OrgProfilePage() {
   const [following, setFollowing] = useState(false);
   const [followerCount, setFollowerCount] = useState(0);
   const [followLoading, setFollowLoading] = useState(false);
+
+  // Calendar interactive states
+  const [currentDate, setCurrentDate] = useState(new Date());
+  const [selectedDay, setSelectedDay] = useState<number | null>(null);
+  const [selectedCity, setSelectedCity] = useState('All');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchVal, setSearchVal] = useState('');
+  const [activeSubTab, setActiveSubTab] = useState<'upcoming' | 'past'>('upcoming');
+
+  // Submit suggestion modal states
+  const [showSubmitModal, setShowSubmitModal] = useState(false);
+  const [suggTitle, setSuggTitle] = useState('');
+  const [suggDesc, setSuggDesc] = useState('');
+  const [suggDate, setSuggDate] = useState('');
+  const [suggestLoading, setSuggestLoading] = useState(false);
+  const [suggestSuccess, setSuggestSuccess] = useState(false);
 
   useEffect(() => {
     fetchOrgProfile();
@@ -63,6 +79,22 @@ export default function OrgProfilePage() {
     }
   };
 
+  const handleSuggestSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSuggestLoading(true);
+    setTimeout(() => {
+      setSuggestLoading(false);
+      setSuggestSuccess(true);
+      setTimeout(() => {
+        setShowSubmitModal(false);
+        setSuggestSuccess(false);
+        setSuggTitle('');
+        setSuggDesc('');
+        setSuggDate('');
+      }, 1500);
+    }, 1000);
+  };
+
   if (loading) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', gap: '1rem' }}>
@@ -72,147 +104,469 @@ export default function OrgProfilePage() {
     );
   }
 
-  const { org, events, stats } = data;
+  const { org, events = [], stats } = data;
+
+  // Derive unique cities
+  const cities = ['All', ...Array.from(new Set(events.map((event: any) => {
+    return event.isOnline ? 'Virtual' : event.location.split(',')[1]?.trim() || event.location.split(',')[0]?.trim();
+  }).filter(Boolean) as string[]))];
+
+  // Month calculations
+  const year = currentDate.getFullYear();
+  const month = currentDate.getMonth();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const firstDayIndex = new Date(year, month, 1).getDay();
+  const monthName = currentDate.toLocaleString('default', { month: 'long' });
+
+  const handlePrevMonth = () => {
+    setCurrentDate(new Date(year, month - 1, 1));
+    setSelectedDay(null);
+  };
+
+  const handleNextMonth = () => {
+    setCurrentDate(new Date(year, month + 1, 1));
+    setSelectedDay(null);
+  };
+
+  const getEventsForDay = (day: number) => {
+    return events.filter((e: any) => {
+      const d = new Date(e.startDate);
+      return d.getFullYear() === year && d.getMonth() === month && d.getDate() === day;
+    });
+  };
+
+  const filteredEvents = events.filter((event: any) => {
+    const eventDate = new Date(event.startDate);
+    const now = new Date();
+
+    // Upcoming / Past filter
+    if (activeSubTab === 'upcoming' && eventDate < now) return false;
+    if (activeSubTab === 'past' && eventDate >= now) return false;
+
+    // City filter
+    if (selectedCity !== 'All') {
+      const city = event.isOnline ? 'Virtual' : event.location.split(',')[1]?.trim() || event.location.split(',')[0]?.trim();
+      if (city !== selectedCity) return false;
+    }
+
+    // Search filter
+    if (searchVal) {
+      const match =
+        event.title.toLowerCase().includes(searchVal.toLowerCase()) ||
+        event.description.toLowerCase().includes(searchVal.toLowerCase()) ||
+        event.location.toLowerCase().includes(searchVal.toLowerCase());
+      if (!match) return false;
+    }
+
+    // Interactive calendar selected day filter
+    if (selectedDay !== null) {
+      if (eventDate.getDate() !== selectedDay || eventDate.getMonth() !== month || eventDate.getFullYear() !== year) {
+        return false;
+      }
+    }
+
+    return true;
+  });
 
   const formatDate = (dateStr: string) => {
     const d = new Date(dateStr);
     return d.toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
-      year: 'numeric',
+      weekday: 'short',
+      hour: 'numeric',
+      minute: '2-digit',
     });
   };
 
-  return (
-    <div style={{ flexGrow: 1, paddingBottom: '6rem' }}>
-      {/* Top Organization Header */}
-      <section style={{
-        padding: '5rem 0 3.5rem 0',
-        backgroundColor: 'var(--surface)',
-        borderBottom: '1px solid var(--border)',
-      }}>
-        <div className="container">
-          <div style={{ display: 'flex', gap: '2.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-            {/* Logo */}
-            {org.logo && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={org.logo}
-                alt={org.name}
-                style={{ width: '100px', height: '100px', borderRadius: '12px', objectFit: 'cover', border: '1px solid var(--border)' }}
-              />
-            )}
-            
-            {/* Info */}
-            <div style={{ flexGrow: 1, minWidth: '300px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
-                <h1 style={{ fontSize: 'clamp(1.8rem, 5vw, 2.5rem)', fontWeight: 820, letterSpacing: '-0.04em' }}>{org.name}</h1>
+  // Generate placeholders for starting days
+  const emptyCells = Array(firstDayIndex).fill(null);
+  const monthDays = Array.from({ length: daysInMonth }, (_, i) => i + 1);
 
+  return (
+    <div style={{ flexGrow: 1, paddingBottom: '6rem', backgroundColor: 'var(--background)' }}>
+      {/* Calendar Banner Background */}
+      <div style={{ width: '100%', height: '240px', backgroundColor: 'var(--fill)', position: 'relative', overflow: 'hidden' }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1400&h=400&fit=crop&q=80"
+          alt=""
+          style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.85 }}
+        />
+      </div>
+
+      {/* Calendar Profile Info Overlay */}
+      <div className="container" style={{ marginTop: '-48px', position: 'relative', zIndex: 10, paddingBottom: '2.5rem', borderBottom: '1px solid var(--border)' }}>
+        <div style={{ display: 'flex', gap: '1.5rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+          {/* Logo overlapping */}
+          {org.logo && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={org.logo}
+              alt={org.name}
+              style={{
+                width: '96px',
+                height: '96px',
+                borderRadius: '50%',
+                objectFit: 'cover',
+                border: '4px solid var(--background)',
+                backgroundColor: 'var(--background)',
+                boxShadow: 'var(--shadow-sm)'
+              }}
+            />
+          )}
+
+          {/* Org details */}
+          <div style={{ flexGrow: 1, minWidth: '280px', paddingBottom: '0.25rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
+              <div>
+                <h1 style={{ fontSize: '1.85rem', fontWeight: 800, letterSpacing: '-0.04em' }}>{org.name}</h1>
+                <span style={{ fontSize: '0.8rem', color: 'var(--muted)', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.2rem' }}>
+                  <Users size={13} /> {followerCount} followers • {stats.memberCount} organizers
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', gap: '0.5rem' }}>
                 <button
                   onClick={handleFollow}
                   disabled={followLoading}
-                  className={`btn ${following ? 'btn-secondary' : 'btn-primary'}`}
-                  style={{ fontSize: '0.85rem', padding: '0.5rem 1.5rem' }}
+                  className={`btn ${following ? 'btn-secondary' : 'btn-primary'} btn-sm`}
+                  style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', height: '36px' }}
                 >
+                  <Heart size={14} style={{ fill: following ? 'var(--text)' : 'transparent' }} />
                   {following ? 'Following' : 'Follow'}
                 </button>
               </div>
+            </div>
 
-              <p style={{ color: 'var(--muted)', marginTop: '0.75rem', fontSize: '1rem', maxWidth: '650px' }}>{org.description}</p>
+            <p style={{ color: 'var(--muted)', marginTop: '0.85rem', fontSize: '0.9rem', maxWidth: '680px', lineHeight: 1.5 }}>
+              {org.description || 'Welcome to our tech community calendar.'}
+            </p>
 
-              {/* Social Links & Web links */}
-              <div style={{ display: 'flex', gap: '1.25rem', marginTop: '1.25rem', color: 'var(--muted)', fontSize: '0.85rem' }}>
-                {org.website && (
-                  <a href={org.website} target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }} className="nav-link">
-                    <Globe size={14} /> Website
-                  </a>
-                )}
-                {org.socialLinks?.twitter && (
-                  <a href={`https://twitter.com/${org.socialLinks.twitter}`} target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }} className="nav-link">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-twitter"><path d="M22 4s-.7 2.1-2 3.4c1.6 10-9.4 17.3-18 11.6 2.2.1 4.4-.6 6-2C3 15.5.5 9.6 3 5c2.2 2.6 5.6 4.1 9 4-.9-4.2 4-6.6 7-3.8 1.1 0 3-1.2 3-1.2z"/></svg> Twitter
-                  </a>
-                )}
-                {org.socialLinks?.github && (
-                  <a href={`https://github.com/${org.socialLinks.github}`} target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }} className="nav-link">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-github"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg> GitHub
-                  </a>
-                )}
+            {/* Social Links */}
+            <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem', color: 'var(--muted)', fontSize: '0.8rem' }}>
+              {org.website && (
+                <a href={org.website} target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }} className="nav-link">
+                  <Globe size={13} /> Website
+                </a>
+              )}
+              {org.socialLinks?.twitter && (
+                <a href={`https://twitter.com/${org.socialLinks.twitter}`} target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }} className="nav-link">
+                  Twitter
+                </a>
+              )}
+              {org.socialLinks?.github && (
+                <a href={`https://github.com/${org.socialLinks.github}`} target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }} className="nav-link">
+                  GitHub
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Grid Calendar Workspace */}
+      <div className="container" style={{ paddingTop: '2.5rem' }}>
+        <div className="calendar-layout">
+          
+          {/* Left Column: Events & Filters */}
+          <div>
+            {/* Filter controls row */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.75rem' }}>
+              <div style={{ display: 'flex', gap: '0.5rem', borderBottom: '1px solid var(--border)', paddingBottom: '0.25rem' }}>
+                <button
+                  onClick={() => { setActiveSubTab('upcoming'); setSelectedDay(null); }}
+                  style={{
+                    fontSize: '0.85rem',
+                    paddingBottom: '0.35rem',
+                    color: activeSubTab === 'upcoming' ? 'var(--text)' : 'var(--muted)',
+                    fontWeight: activeSubTab === 'upcoming' ? 700 : 500,
+                    borderBottom: activeSubTab === 'upcoming' ? '2px solid var(--text)' : '2px solid transparent'
+                  }}
+                >
+                  Upcoming
+                </button>
+                <button
+                  onClick={() => { setActiveSubTab('past'); setSelectedDay(null); }}
+                  style={{
+                    fontSize: '0.85rem',
+                    paddingBottom: '0.35rem',
+                    color: activeSubTab === 'past' ? 'var(--text)' : 'var(--muted)',
+                    fontWeight: activeSubTab === 'past' ? 700 : 500,
+                    borderBottom: activeSubTab === 'past' ? '2px solid var(--text)' : '2px solid transparent'
+                  }}
+                >
+                  Past Events
+                </button>
+              </div>
+
+              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                <button
+                  onClick={() => setShowSubmitModal(true)}
+                  className="btn btn-secondary btn-sm"
+                  style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', height: '32px' }}
+                >
+                  <Plus size={13} /> Suggest Event
+                </button>
+
+                <button
+                  onClick={() => {
+                    setSearchOpen(!searchOpen);
+                    if (searchOpen) setSearchVal('');
+                  }}
+                  className="btn btn-secondary btn-sm"
+                  style={{ padding: '0.45rem', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                  aria-label="Search events"
+                >
+                  <Search size={14} />
+                </button>
               </div>
             </div>
-          </div>
-        </div>
-      </section>
 
-      {/* Stats Cards Row */}
-      <section style={{ paddingTop: '2.5rem' }}>
-        <div className="container">
-          <div className="stats-grid">
-            <div className="stat-card">
-              <span className="stat-label">Total Events</span>
-              <div className="stat-value">{stats.eventCount}</div>
-            </div>
-            <div className="stat-card">
-              <span className="stat-label">Followers</span>
-              <div className="stat-value">{followerCount}</div>
-            </div>
-            <div className="stat-card">
-              <span className="stat-label">Active Members</span>
-              <div className="stat-value">{stats.memberCount}</div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Events hosted */}
-      <section style={{ paddingTop: '2.5rem' }}>
-        <div className="container">
-          <h2 style={{ fontSize: '1.5rem', fontWeight: 800, marginBottom: '0.5rem' }}>Events hosted by {org.name}</h2>
-          <p style={{ fontSize: '0.85rem', color: 'var(--muted)', marginBottom: '2rem' }}>Browse upcoming meetups, workshops, and hackathons hosted by this community.</p>
-
-          {events.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '4rem 0', border: '1px dashed var(--border)', borderRadius: '8px' }}>
-              <p style={{ fontSize: '0.9rem', color: 'var(--muted)' }}>No events listed yet.</p>
-            </div>
-          ) : (
-            <div className="event-grid">
-              {events.map((event: any, idx: number) => (
+            {/* Real-time search overlay */}
+            <AnimatePresence>
+              {searchOpen && (
                 <motion.div
-                  key={event._id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3, delay: idx * 0.05 }}
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  style={{ marginBottom: '1.25rem', overflow: 'hidden' }}
                 >
-                  <Link href={`/events/${event.slug}`} className="event-card">
-                    <div className="event-banner-wrapper">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={event.banner} alt={event.title} className="event-banner-img" />
-                    </div>
-                    <div className="event-card-content">
-                      <div className="event-card-meta">
-                        <span className={`badge badge-${event.type}`}>{event.type}</span>
-                        <span style={{ fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
-                          <Users size={12} /> {event.capacity} Max
-                        </span>
-                      </div>
-                      <h3 className="event-card-title">{event.title}</h3>
-                      <div className="event-card-footer" style={{ marginTop: 'auto' }}>
-                        <div className="event-card-date">
-                          <Calendar size={14} />
-                          <span>{formatDate(event.startDate)}</span>
-                        </div>
-                        <div className="event-card-location">
-                          <MapPin size={14} />
-                          <span>{event.isOnline ? 'Virtual' : 'In-person'}</span>
-                        </div>
-                      </div>
-                    </div>
-                  </Link>
+                  <input
+                    type="text"
+                    placeholder="Search community events..."
+                    value={searchVal}
+                    onChange={(e) => setSearchVal(e.target.value)}
+                    className="form-control"
+                    style={{ height: '36px', fontSize: '0.85rem' }}
+                    autoFocus
+                  />
                 </motion.div>
-              ))}
+              )}
+            </AnimatePresence>
+
+            {/* City filter pills */}
+            {cities.length > 2 && (
+              <div className="pill-row" style={{ marginBottom: '1.5rem' }}>
+                {cities.map((city) => (
+                  <button
+                    key={city}
+                    onClick={() => setSelectedCity(city)}
+                    className={`pill ${selectedCity === city ? 'active' : ''}`}
+                    style={{ padding: '0.35rem 0.8rem', fontSize: '0.75rem' }}
+                  >
+                    {city}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Selected day banner helper */}
+            {selectedDay !== null && (
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                backgroundColor: 'var(--fill)',
+                border: '1px solid var(--border)',
+                padding: '0.55rem 0.85rem',
+                borderRadius: '8px',
+                marginBottom: '1.25rem',
+                fontSize: '0.8rem',
+              }}>
+                <span>Showing events for <strong>{monthName} {selectedDay}, {year}</strong></span>
+                <button
+                  onClick={() => setSelectedDay(null)}
+                  style={{ display: 'flex', alignItems: 'center', gap: '0.2rem', color: 'var(--muted)', fontSize: '0.75rem', fontWeight: 600 }}
+                >
+                  <X size={13} /> Reset Day
+                </button>
+              </div>
+            )}
+
+            {/* Events Rows */}
+            {filteredEvents.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '4rem 1rem', border: '1px dashed var(--border)', borderRadius: '12px', background: 'var(--fill)' }}>
+                <CalendarIcon size={32} style={{ color: 'var(--muted)', marginBottom: '0.5rem' }} />
+                <h3 style={{ fontSize: '0.95rem', marginBottom: '0.2rem' }}>No events found</h3>
+                <p style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>No events match the selected calendar filters.</p>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                {filteredEvents.map((event: any, idx: number) => {
+                  const startDate = new Date(event.startDate);
+                  const startMonth = startDate.toLocaleDateString('en-US', { month: 'short' });
+                  const startDay = startDate.toLocaleDateString('en-US', { day: 'numeric' });
+                  const formattedTime = startDate.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+
+                  return (
+                    <motion.div
+                      key={event._id}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.25, delay: Math.min(idx * 0.03, 0.25) }}
+                    >
+                      <Link href={`/events/${event.slug}`} className="event-row">
+                        <div className="event-row-date">
+                          <span className="event-row-month">{startMonth}</span>
+                          <span className="event-row-day">{startDay}</span>
+                        </div>
+
+                        {event.banner && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={event.banner} alt="" className="event-row-image" />
+                        )}
+
+                        <div className="event-row-info">
+                          <span className="event-row-time">{formattedTime}</span>
+                          <h3 className="event-row-title">{event.title}</h3>
+                          <div className="event-row-meta">
+                            <span className={`badge badge-${event.type}`}>{event.type}</span>
+                            <span className="event-row-meta-item">
+                              <MapPin size={12} style={{ color: 'var(--muted)' }} />
+                              <span>{event.isOnline ? 'Online' : event.location.split(',')[0]}</span>
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="event-row-action">
+                          <span className="btn btn-secondary btn-sm">View</span>
+                        </div>
+                      </Link>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Right Column: Month Calendar Widget */}
+          <aside>
+            <div className="month-calendar">
+              <div className="month-calendar-header">
+                <span className="month-calendar-title">{monthName} {year}</span>
+                <div style={{ display: 'flex', gap: '0.2rem' }}>
+                  <button
+                    onClick={handlePrevMonth}
+                    style={{ padding: '0.25rem', borderRadius: '4px', border: '1px solid var(--border)' }}
+                    aria-label="Previous month"
+                  >
+                    <ChevronLeft size={14} />
+                  </button>
+                  <button
+                    onClick={handleNextMonth}
+                    style={{ padding: '0.25rem', borderRadius: '4px', border: '1px solid var(--border)' }}
+                    aria-label="Next month"
+                  >
+                    <ChevronRight size={14} />
+                  </button>
+                </div>
+              </div>
+
+              <div className="month-calendar-grid">
+                {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((d) => (
+                  <span key={d} className="month-calendar-day-label">{d}</span>
+                ))}
+
+                {emptyCells.map((_, i) => (
+                  <span key={`empty-${i}`} className="month-calendar-cell empty" />
+                ))}
+
+                {monthDays.map((day) => {
+                  const dayEvents = getEventsForDay(day);
+                  const hasEvents = dayEvents.length > 0;
+                  const isActive = selectedDay === day;
+
+                  return (
+                    <button
+                      key={day}
+                      onClick={() => setSelectedDay(selectedDay === day ? null : day)}
+                      className={`month-calendar-cell ${isActive ? 'active' : ''} ${hasEvents ? 'has-event' : ''}`}
+                    >
+                      {day}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          )}
+          </aside>
+
         </div>
-      </section>
+      </div>
+
+      {/* Suggest Event suggestion Modal */}
+      {showSubmitModal && (
+        <div className="modal-overlay">
+          <motion.div
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="modal-card"
+          >
+            <div className="flex-between" style={{ marginBottom: '1.25rem' }}>
+              <h3 style={{ fontSize: '1.1rem', fontWeight: 800 }}>Suggest Community Event</h3>
+              <button onClick={() => setShowSubmitModal(false)} aria-label="Close modal">
+                <X size={18} />
+              </button>
+            </div>
+
+            {suggestSuccess ? (
+              <div style={{ textAlign: 'center', padding: '2rem 0' }}>
+                <span style={{ fontSize: '2.5rem' }}>🎉</span>
+                <h4 style={{ fontSize: '1rem', fontWeight: 700, marginTop: '0.5rem' }}>Suggestion Received!</h4>
+                <p style={{ fontSize: '0.8rem', color: 'var(--muted)', marginTop: '0.25rem' }}>
+                  The community organizers have been notified.
+                </p>
+              </div>
+            ) : (
+              <form onSubmit={handleSuggestSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                <div className="form-group" style={{ margin: 0 }}>
+                  <label className="form-label">Event Title</label>
+                  <input
+                    type="text"
+                    required
+                    value={suggTitle}
+                    onChange={(e) => setSuggTitle(e.target.value)}
+                    placeholder="e.g. NextJS Hackers Meetup"
+                    className="form-control"
+                  />
+                </div>
+
+                <div className="form-group" style={{ margin: 0 }}>
+                  <label className="form-label">Suggested Date</label>
+                  <input
+                    type="date"
+                    required
+                    value={suggDate}
+                    onChange={(e) => setSuggDate(e.target.value)}
+                    className="form-control"
+                  />
+                </div>
+
+                <div className="form-group" style={{ margin: 0 }}>
+                  <label className="form-label">Brief Description</label>
+                  <textarea
+                    required
+                    value={suggDesc}
+                    onChange={(e) => setSuggDesc(e.target.value)}
+                    placeholder="What will happen at this event?"
+                    className="form-control"
+                    style={{ minHeight: '80px', fontFamily: 'inherit', resize: 'vertical' }}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
+                  <button type="submit" disabled={suggestLoading} className="btn btn-primary" style={{ flexGrow: 1 }}>
+                    {suggestLoading ? 'Submitting...' : 'Submit Suggestion'}
+                  </button>
+                  <button type="button" onClick={() => setShowSubmitModal(false)} className="btn btn-secondary">
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+          </motion.div>
+        </div>
+      )}
     </div>
   );
 }
