@@ -579,15 +579,15 @@ export default function EventDetailPage() {
 
             {/* Organizer Info panel */}
             <div style={{ border: '1px solid var(--border)', backgroundColor: 'var(--surface)', borderRadius: '16px', padding: '1.5rem' }}>
-              <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: 'var(--muted)', letterSpacing: '0.05em', fontWeight: 600 }}>Organizer</span>
-              
+              <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: 'var(--muted)', letterSpacing: '0.05em', fontWeight: 600 }}>Hosted on</span>
+
               {event.organizationId ? (
-                <Link href={`/orgs/${event.organizationId.slug}`} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginTop: '0.75rem' }}>
+                <Link href={`/calendars/${event.organizationId.slug}`} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginTop: '0.75rem' }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={event.organizationId.logo} alt={event.organizationId.name} style={{ width: '40px', height: '40px', borderRadius: '6px', objectFit: 'cover' }} />
+                  <img src={event.organizationId.logo} alt={event.organizationId.name} style={{ width: '40px', height: '40px', borderRadius: '10px', objectFit: 'cover' }} />
                   <div>
                     <h4 style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text)' }}>{event.organizationId.name}</h4>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>View organization profile</span>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>View calendar</span>
                   </div>
                 </Link>
               ) : (

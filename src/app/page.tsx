@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { Calendar, MapPin, Search, Sparkles, ArrowRight, Globe, Users, Laptop, Rocket, Wrench, Shield, Video, Mic } from 'lucide-react';
+import { Calendar, MapPin, Search, ArrowRight, Users, Laptop, Rocket, Wrench, Shield, Video, Mic } from 'lucide-react';
 
 export default function Home() {
   const [events, setEvents] = useState<any[]>([]);
@@ -58,36 +58,41 @@ export default function Home() {
     return matchesSearch && matchesType;
   });
 
-  const formatDate = (dateStr: string) => {
+  // Group filtered events by calendar day for the Luma-style timeline
+  const sortedEvents = [...filteredEvents].sort(
+    (a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime()
+  );
+  const groupedByDay = sortedEvents.reduce((acc: Record<string, any[]>, event) => {
+    const d = new Date(event.startDate);
+    const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+    (acc[key] = acc[key] || []).push(event);
+    return acc;
+  }, {});
+
+  const dayLabel = (dateStr: string) => {
     const d = new Date(dateStr);
-    return d.toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      weekday: 'short',
-      hour: 'numeric',
-      minute: '2-digit',
-    });
+    const today = new Date();
+    const tomorrow = new Date();
+    tomorrow.setDate(today.getDate() + 1);
+    const sameDay = (a: Date, b: Date) =>
+      a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+    if (sameDay(d, today)) return 'Today';
+    if (sameDay(d, tomorrow)) return 'Tomorrow';
+    return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
   };
+
+  const featuredCalendars = organizations.slice(0, 6);
 
   return (
     <div style={{ flexGrow: 1, paddingBottom: '5rem', backgroundColor: 'var(--background)' }}>
-      {/* Hero */}
+      {/* Hero — clean, no glow */}
       <section className="hero">
         <div className="container">
-          <div style={{ maxWidth: '680px' }}>
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5 }}
-              className="hero-eyebrow"
-            >
-              <Sparkles size={13} style={{ color: 'var(--brand)' }} /> The operating system for tech communities
-            </motion.div>
-
+          <div style={{ maxWidth: '700px' }}>
             <motion.h1
               initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.08 }}
+              transition={{ duration: 0.6 }}
               className="hero-title"
             >
               Community events <br />
@@ -97,38 +102,82 @@ export default function Home() {
             <motion.p
               initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.16 }}
+              transition={{ duration: 0.6, delay: 0.1 }}
               className="hero-sub"
             >
-              Strot is where developer communities run meetups, hackathons, and workshops —
-              discovery, registration, teams, and announcements in one place.
+              Strot is where developer communities run meetups, hackathons, and workshops.
+              Set up a calendar, post events, and grow your community — all in one place.
             </motion.p>
 
             <motion.div
               initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.24 }}
+              transition={{ duration: 0.6, delay: 0.2 }}
               className="hero-actions"
             >
               <Link href="/dashboard" className="btn btn-primary btn-lg">
                 Create Event
               </Link>
-              <a href="#events-section" className="btn btn-secondary btn-lg">
-                Explore Events
-              </a>
+              <Link href="/calendars" className="btn btn-secondary btn-lg">
+                Explore Calendars
+              </Link>
             </motion.div>
           </div>
         </div>
       </section>
 
-      {/* Explore by Category */}
+      {/* Featured Calendars */}
+      {featuredCalendars.length > 0 && (
+        <section style={{ padding: '2rem 0' }}>
+          <div className="container">
+            <div className="flex-between section-head" style={{ marginBottom: '0.5rem' }}>
+              <div>
+                <h2 className="section-title">Featured Calendars</h2>
+                <p className="section-sub">Follow community calendars and never miss an event.</p>
+              </div>
+              <Link href="/calendars" className="nav-link" style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontWeight: 600, fontSize: '0.85rem' }}>
+                View all <ArrowRight size={14} />
+              </Link>
+            </div>
+
+            <div className="calendar-card-grid">
+              {featuredCalendars.map((org, idx) => (
+                <motion.div
+                  key={org._id}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.35, delay: Math.min(idx * 0.05, 0.3) }}
+                >
+                  <Link href={`/calendars/${org.slug}`} className="calendar-card">
+                    <div className="calendar-card-cover" style={{ backgroundImage: org.coverImage ? `url(${org.coverImage})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }} />
+                    <div className="calendar-card-body">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={org.logo} alt={org.name} className="calendar-card-avatar" />
+                      <h3 className="calendar-card-name">{org.name}</h3>
+                      <p className="calendar-card-desc">{org.description || 'A community calendar on Strot.'}</p>
+                      <div className="calendar-card-footer">
+                        <span className="calendar-card-meta">
+                          <Users size={13} /> {org.followers?.length || 0} followers
+                        </span>
+                        <span className="btn btn-secondary btn-sm">View</span>
+                      </div>
+                    </div>
+                  </Link>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Browse by Category */}
       <section style={{ padding: '1.5rem 0' }}>
         <div className="container">
           <div className="section-head">
-            <h2 className="section-title">Explore by Category</h2>
+            <h2 className="section-title">Browse by Category</h2>
             <p className="section-sub">Find the right event type for your learning and network style.</p>
           </div>
-          
+
           <div className="category-grid">
             {[
               { value: 'meetup', label: 'Meetups', icon: Laptop },
@@ -157,67 +206,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Featured Calendars */}
-      {organizations.length > 0 && (
-        <section style={{ padding: '2rem 0' }}>
-          <div className="container">
-            <div className="section-head">
-              <h2 className="section-title">Featured Calendars</h2>
-              <p className="section-sub">Discover and follow community calendars to stay updated.</p>
-            </div>
-            
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-              gap: '1.25rem',
-              marginTop: '1rem'
-            }}>
-              {organizations.map((org) => (
-                <div
-                  key={org._id}
-                  style={{
-                    border: '1px solid var(--border)',
-                    borderRadius: '12px',
-                    padding: '1.25rem',
-                    backgroundColor: 'var(--surface)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                  }}
-                >
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem' }}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={org.logo}
-                        alt={org.name}
-                        style={{ width: '42px', height: '42px', borderRadius: '8px', objectFit: 'cover', border: '1px solid var(--border)' }}
-                      />
-                      <div>
-                        <h3 style={{ fontSize: '0.95rem', fontWeight: 700 }}>{org.name}</h3>
-                        <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
-                          {org.followers?.length || 0} followers
-                        </span>
-                      </div>
-                    </div>
-                    <p style={{ fontSize: '0.8rem', color: 'var(--muted)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', minHeight: '2.4rem' }}>
-                      {org.description || 'No description available.'}
-                    </p>
-                  </div>
-                  
-                  <div style={{ marginTop: '1.25rem', display: 'flex', gap: '0.5rem' }}>
-                    <Link href={`/orgs/${org.slug}`} className="btn btn-secondary btn-sm" style={{ flexGrow: 1 }}>
-                      View Calendar
-                    </Link>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Directory / Events list */}
+      {/* Upcoming events — date-grouped timeline */}
       <section id="events-section" style={{ paddingTop: '2.5rem' }}>
         <div className="container">
           <div style={{
@@ -252,7 +241,7 @@ export default function Home() {
 
           <div className="section-head">
             <h2 className="section-title">
-              {selectedType === 'all' ? 'All Events' : categories.find((c) => c.value === selectedType)?.label}
+              {selectedType === 'all' ? 'Upcoming Events' : categories.find((c) => c.value === selectedType)?.label}
             </h2>
             <p className="section-sub">Explore tech meetups, code sprints, and cybersecurity challenges.</p>
           </div>
@@ -262,7 +251,7 @@ export default function Home() {
               <div className="spinner" />
               <span style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>Loading events...</span>
             </div>
-          ) : filteredEvents.length === 0 ? (
+          ) : sortedEvents.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '4rem 1rem', border: '1px dashed var(--border)', borderRadius: '12px', background: 'var(--fill)' }}>
               <Calendar size={36} style={{ color: 'var(--muted)', marginBottom: '0.75rem' }} />
               <h3 style={{ fontSize: '1rem', marginBottom: '0.25rem' }}>No events found</h3>
@@ -274,50 +263,53 @@ export default function Home() {
               )}
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              {filteredEvents.map((event, idx) => {
-                const startDate = new Date(event.startDate);
-                const startMonth = startDate.toLocaleDateString('en-US', { month: 'short' });
-                const startDay = startDate.toLocaleDateString('en-US', { day: 'numeric' });
-                const formattedTime = startDate.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+              {Object.values(groupedByDay).map((dayEvents, groupIdx) => {
+                const first = dayEvents[0];
+                const d = new Date(first.startDate);
                 return (
-                  <motion.div
-                    key={event._id}
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.35, delay: Math.min(idx * 0.04, 0.25) }}
-                  >
-                    <Link href={`/events/${event.slug}`} className="event-row">
-                      <div className="event-row-date">
-                        <span className="event-row-month">{startMonth}</span>
-                        <span className="event-row-day">{startDay}</span>
-                      </div>
+                  <div className="timeline-day" key={groupIdx}>
+                    <div className="timeline-date">
+                      <div className="timeline-date-day">{dayLabel(first.startDate)}</div>
+                      <div className="timeline-date-weekday">{d.toLocaleDateString('en-US', { weekday: 'long' })}</div>
+                    </div>
 
-                      {event.banner && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={event.banner} alt="" className="event-row-image" />
-                      )}
+                    <div className="timeline-events">
+                      {dayEvents.map((event, idx) => {
+                        const start = new Date(event.startDate);
+                        const time = start.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+                        return (
+                          <motion.div
+                            key={event._id}
+                            initial={{ opacity: 0, y: 8 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.3, delay: Math.min(idx * 0.03, 0.2) }}
+                          >
+                            <Link href={`/events/${event.slug}`} className="timeline-card">
+                              <div className="timeline-card-info">
+                                <span className="timeline-card-time">
+                                  {time} • {event.organizationId ? event.organizationId.name : `By ${event.organizerId?.name}`}
+                                </span>
+                                <h3 className="timeline-card-title">{event.title}</h3>
+                                <div className="timeline-card-meta">
+                                  <span className={`badge badge-${event.type}`}>{event.type}</span>
+                                  <span className="event-row-meta-item">
+                                    <MapPin size={12} style={{ color: 'var(--muted)' }} />
+                                    {event.isOnline ? 'Online' : event.location.split(',')[0]}
+                                  </span>
+                                </div>
+                              </div>
 
-                      <div className="event-row-info">
-                        <span className="event-row-time">
-                          {formattedTime} • {event.organizationId ? event.organizationId.name : `By ${event.organizerId?.name}`}
-                        </span>
-                        <h3 className="event-row-title">{event.title}</h3>
-                        <div className="event-row-meta">
-                          <span className={`badge badge-${event.type}`}>{event.type}</span>
-                          <span className="event-row-meta-item">
-                            <MapPin size={12} style={{ color: 'var(--muted)', display: 'inline' }} />
-                            <span>{event.isOnline ? 'Online' : event.location.split(',')[0]}</span>
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="event-row-action">
-                        <span className="btn btn-secondary btn-sm">View</span>
-                      </div>
-                    </Link>
-                  </motion.div>
+                              {event.banner && (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={event.banner} alt="" className="timeline-card-img" />
+                              )}
+                            </Link>
+                          </motion.div>
+                        );
+                      })}
+                    </div>
+                  </div>
                 );
               })}
             </div>

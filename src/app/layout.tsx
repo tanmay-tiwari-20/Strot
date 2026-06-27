@@ -60,6 +60,8 @@ export default function RootLayout({
                 <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
                   <Link href="/events" className="nav-link">Discover</Link>
                   <span style={{ color: 'var(--border)' }}>|</span>
+                  <Link href="/calendars" className="nav-link">Calendars</Link>
+                  <span style={{ color: 'var(--border)' }}>|</span>
                   <span style={{ color: 'var(--faint)', cursor: 'default' }}>Pricing</span>
                   <span style={{ color: 'var(--border)' }}>|</span>
                   <span style={{ color: 'var(--faint)', cursor: 'default' }}>Help</span>

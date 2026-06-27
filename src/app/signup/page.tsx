@@ -106,8 +106,8 @@ export default function SignupPage() {
               </button>
             </div>
             <span style={{ fontSize: '0.7rem', color: 'var(--muted)', display: 'block', marginTop: '0.4rem', textAlign: 'center' }}>
-              {role === 'organizer' 
-                ? 'Allows creating organizations, events, approving RSVPs and grading projects.' 
+              {role === 'organizer'
+                ? 'Allows creating calendars, posting events, approving RSVPs and grading projects.'
                 : 'Allows searching events, RSVPing, forming teams and submitting code.'}
             </span>
           </div>

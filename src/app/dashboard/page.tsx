@@ -274,7 +274,7 @@ export default function Dashboard() {
               <Megaphone size={16} /> Announcements
             </button>
             <button onClick={() => setActiveTab('orgs')} className={`dashboard-menu-item ${activeTab === 'orgs' ? 'active' : ''}`}>
-              <Building size={16} /> Organizations
+              <Building size={16} /> Calendars
             </button>
           </nav>
         </div>
@@ -299,7 +299,7 @@ export default function Dashboard() {
               </div>
               <div style={{ display: 'flex', gap: '0.75rem' }}>
                 <button onClick={() => setShowOrgForm(true)} className="btn btn-secondary">
-                  <Building size={16} /> New Org
+                  <Building size={16} /> New Calendar
                 </button>
                 <button onClick={() => setShowEventForm(true)} className="btn btn-primary">
                   <Plus size={16} /> Create Event
@@ -413,7 +413,7 @@ export default function Dashboard() {
                     <tr key={e._id}>
                       <td style={{ fontWeight: 650 }}>
                         <Link href={`/events/${e.slug}`} style={{ textDecoration: 'underline' }}>{e.title}</Link>
-                        {e.organizationId && <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--muted)', fontWeight: 400 }}>Org: {e.organizationId.name}</span>}
+                        {e.organizationId && <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--muted)', fontWeight: 400 }}>Calendar: {e.organizationId.name}</span>}
                       </td>
                       <td>
                         <span className={`badge badge-${e.type}`}>{e.type}</span>
@@ -687,11 +687,11 @@ export default function Dashboard() {
           <div>
             <div className="dashboard-header">
               <div>
-                <h1 style={{ fontSize: '2rem', fontWeight: 800 }}>Organizations Management</h1>
-                <p style={{ color: 'var(--muted)', fontSize: '0.875rem' }}>Manage your developer groups and view public slugs.</p>
+                <h1 style={{ fontSize: '2rem', fontWeight: 800 }}>Your Calendars</h1>
+                <p style={{ color: 'var(--muted)', fontSize: '0.875rem' }}>Create community calendars, post events to them, and share their public pages.</p>
               </div>
               <button onClick={() => setShowOrgForm(true)} className="btn btn-primary">
-                <Plus size={16} /> New Organization
+                <Plus size={16} /> New Calendar
               </button>
             </div>
 
@@ -708,8 +708,8 @@ export default function Dashboard() {
                     <span>Followers: {org.followers?.length || 0}</span>
                     <span>Members: {org.members?.length || 0}</span>
                   </div>
-                  <Link href={`/orgs/${org.slug}`} className="btn btn-secondary btn-sm" style={{ width: '100%', marginTop: '0.5rem' }}>
-                    View Public Profile
+                  <Link href={`/calendars/${org.slug}`} className="btn btn-secondary btn-sm" style={{ width: '100%', marginTop: '0.5rem' }}>
+                    View Calendar
                   </Link>
                 </div>
               ))}
@@ -722,17 +722,20 @@ export default function Dashboard() {
       {showOrgForm && (
         <div className="modal-overlay" onClick={() => setShowOrgForm(false)}>
           <div className="modal-card" style={{ maxWidth: '480px' }} onClick={(e) => e.stopPropagation()}>
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '1.25rem' }}>Create Organization</h2>
+            <h2 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '0.35rem' }}>Create Calendar</h2>
+            <p style={{ color: 'var(--muted)', fontSize: '0.82rem', marginBottom: '1.25rem' }}>
+              A calendar is your community&apos;s home — post events to it and let people subscribe.
+            </p>
             <form onSubmit={handleCreateOrg} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <div className="form-group" style={{ margin: 0 }}>
-                <label className="form-label">Name</label>
-                <input 
-                  type="text" 
-                  value={newOrgName} 
-                  onChange={e => setNewOrgName(e.target.value)} 
-                  className="form-control" 
+                <label className="form-label">Calendar Name</label>
+                <input
+                  type="text"
+                  value={newOrgName}
+                  onChange={e => setNewOrgName(e.target.value)}
+                  className="form-control"
                   placeholder="e.g. Stanford AI Lab"
-                  required 
+                  required
                 />
               </div>
               <div className="form-group" style={{ margin: 0 }}>
@@ -789,10 +792,10 @@ export default function Dashboard() {
                   />
                 </div>
                 <div className="form-group" style={{ margin: 0 }}>
-                  <label className="form-label">Hosting Organization</label>
-                  <select 
-                    value={newEventOrg} 
-                    onChange={e => setNewEventOrg(e.target.value)} 
+                  <label className="form-label">Calendar</label>
+                  <select
+                    value={newEventOrg}
+                    onChange={e => setNewEventOrg(e.target.value)}
                     className="form-control"
                   >
                     <option value="">Personal Event (Independent)</option>

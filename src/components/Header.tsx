@@ -91,6 +91,10 @@ export default function Header() {
             Discover Events
           </Link>
 
+          <Link href="/calendars" className={`nav-link ${pathname.startsWith('/calendars') ? 'active' : ''}`}>
+            Calendars
+          </Link>
+
           {isOrganizer && (
             <Link href="/dashboard" className={`nav-link ${pathname.startsWith('/dashboard') ? 'active' : ''}`}>
               Dashboard
@@ -200,6 +204,10 @@ export default function Header() {
 
           <Link href="/events" className={`nav-link ${pathname === '/events' ? 'active' : ''}`}>
             Explore Events
+          </Link>
+
+          <Link href="/calendars" className={`nav-link ${pathname.startsWith('/calendars') ? 'active' : ''}`}>
+            Calendars
           </Link>
 
           {isOrganizer && (
