@@ -1,56 +1,29 @@
-import { NextRequest, NextResponse } from 'next/server';
 import dbConnect from '@/lib/db';
-import { Organization, Event } from '@/lib/models';
+import { Event, Organization } from '@/lib/models';
 import { getCurrentUser } from '@/lib/auth';
+import { publicStatuses } from '@/lib/events';
+import { registrationCounts, replyError } from '@/lib/event-server';
 
-export async function GET(
-  req: NextRequest,
-  context: { params: Promise<{ slug: string }> }
-) {
+export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
   try {
-    const { slug } = await context.params;
+    const { slug } = await params;
     await dbConnect();
-
-    // 1. Fetch organization
-    const org = await Organization.findOne({ slug });
-    if (!org) {
-      return NextResponse.json({ error: 'Organization not found' }, { status: 404 });
-    }
-
-    // 2. Fetch events hosted by this organization
-    const events = await Event.find({ organizationId: org._id, status: 'published' })
-      .sort({ startDate: 1 })
-      .populate('organizerId', 'name image');
-
-    // 3. Check if user is following/member
-    const user = await getCurrentUser();
-    let isFollowing = false;
-    let isMember = false;
-
-    if (user) {
-      isFollowing = org.followers.includes(user._id as any);
-      isMember = org.members.includes(user._id as any);
-    }
-
-    return NextResponse.json(
-      {
-        org,
-        events,
-        isFollowing,
-        isMember,
-        stats: {
-          eventCount: events.length,
-          followerCount: org.followers.length,
-          memberCount: org.members.length,
-        },
-      },
-      { status: 200 }
-    );
-  } catch (error: any) {
-    console.error('Fetch organization profile error:', error);
-    return NextResponse.json(
-      { error: error.message || 'Failed to fetch organization profile' },
-      { status: 500 }
-    );
+    const [organization, viewer] = await Promise.all([Organization.findOne({ slug }).lean(), getCurrentUser()]);
+    if (!organization) return replyError('Calendar not found.', 404);
+    const { followers, members } = organization;
+    const { _id, name, slug: calendarSlug, description, logo, website } = organization;
+    const events = await Event.find({ organizationId: _id, status: { $in: publicStatuses } })
+      .select('-reviewNote -views -referrals').populate('organizerId', 'name').sort('startDate').lean();
+    const counts = await registrationCounts(events.map(event => event._id));
+    return Response.json({
+      org: { _id, name, slug: calendarSlug, description, logo, website, followerCount: followers.length },
+      events: events.map(event => ({ ...event, registrationCount: counts.get(String(event._id)) ?? 0 })),
+      isFollowing: followers.some(id => String(id) === String(viewer?._id)),
+      isMember: members.some(id => String(id) === String(viewer?._id)),
+      stats: { eventCount: events.length, followerCount: followers.length, memberCount: members.length },
+    });
+  } catch (error) {
+    console.error('Calendar profile:', error);
+    return replyError('Could not load this calendar.', 500);
   }
 }

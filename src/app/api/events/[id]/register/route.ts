@@ -1,94 +1,56 @@
-import { NextRequest, NextResponse } from 'next/server';
-import dbConnect from '@/lib/db';
-import { Event, Registration, Notification } from '@/lib/models';
+import { createHash } from 'node:crypto';
+import { Types } from 'mongoose';
 import { getCurrentUser } from '@/lib/auth';
+import { Event, Notification, Registration } from '@/lib/models';
+import { registrationOpen, safeUrl } from '@/lib/events';
+import { newCode, replyError } from '@/lib/event-server';
 
-export async function POST(
-  req: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const user = await getCurrentUser();
+  if (!user) return replyError('Sign in to register.', 401);
+  const { id: eventId } = await params;
+  if (!Types.ObjectId.isValid(eventId)) return replyError('Event not found.', 404);
+
   try {
-    const user = await getCurrentUser();
-    if (!user) {
-      return NextResponse.json({ error: 'Unauthorized. Please login.' }, { status: 401 });
-    }
-
-    const { id: eventId } = await context.params;
-    await dbConnect();
-
-    // Check if event exists
     const event = await Event.findById(eventId);
-    if (!event) {
-      return NextResponse.json({ error: 'Event not found.' }, { status: 404 });
+    if (!event || event.status !== 'published') return replyError('Event not found.', 404);
+    const filter = { eventId: event._id, userId: user._id };
+    const existing = await Registration.findOne(filter);
+    if (existing) return Response.json({ registration: existing });
+    const registrationCount = await Registration.countDocuments({ eventId, status: 'approved' });
+    if (!registrationOpen({ status: event.status, startDate: event.startDate, endDate: event.endDate, registrationDeadline: event.registrationDeadline, capacity: event.capacity, registrationCount })) {
+      return replyError('Registration is closed for this event.', 409);
     }
 
-    // Check if already registered
-    const existingRegistration = await Registration.findOne({ eventId, userId: user._id });
-    if (existingRegistration) {
-      return NextResponse.json(
-        { error: 'You are already registered for this event.' },
-        { status: 400 }
-      );
-    }
-
-    // Check capacity
-    const currentRegistrationCount = await Registration.countDocuments({ eventId, status: 'approved' });
-    if (event.capacity && currentRegistrationCount >= event.capacity) {
-      return NextResponse.json(
-        { error: 'Event capacity has been reached.' },
-        { status: 400 }
-      );
-    }
-
-    // Extract custom form responses
-    const { responses } = await req.json();
-
-    // Validate required questions
-    const registrationResponses = new Map<string, string>();
-    if (event.registrationForm && event.registrationForm.length > 0) {
-      for (const field of event.registrationForm) {
-        const userValue = responses?.[field.label];
-        if (field.required && (!userValue || userValue.toString().trim() === '')) {
-          return NextResponse.json(
-            { error: `Registration question "${field.label}" is required.` },
-            { status: 400 }
-          );
-        }
-        registrationResponses.set(field.label, userValue ? userValue.toString() : '');
+    const body = await req.json();
+    const answers = new Map<string, string>();
+    for (const field of event.registrationForm) {
+      const value = body?.responses?.[field.label];
+      const answer = typeof value === 'boolean' ? String(value) : typeof value === 'string' ? value.trim().slice(0, 4000) : '';
+      if ((field.required && (!answer || (field.type === 'checkbox' && answer !== 'true'))) || (field.type === 'url' && answer && !safeUrl(answer))) {
+        return replyError('Enter a valid response for ' + field.label + '.');
       }
+      if (answer) answers.set(field.label, answer);
     }
-
-    // Default status: Meetups are approved instantly, others might be pending or approved
-    // Let's set standard events as instantly approved, and Hackathons/CTFs as approved as well for better UX
-    const regStatus = 'approved';
-
-    // Create Registration
-    const registration = await Registration.create({
-      eventId: event._id,
-      userId: user._id,
-      status: regStatus,
-      responses: registrationResponses,
-      createdAt: new Date(),
-    });
-
-    // Create notification
-    await Notification.create({
-      userId: user._id,
-      title: 'Registration Successful',
-      message: `Your registration for "${event.title}" has been completed successfully!`,
-      read: false,
-      createdAt: new Date(),
-    });
-
-    return NextResponse.json(
-      {
-        message: 'Successfully registered for this event',
-        registration,
-      },
-      { status: 201 }
-    );
-  } catch (error: any) {
-    console.error('Registration API error:', error);
-    return NextResponse.json({ error: error.message || 'Failed to complete registration' }, { status: 500 });
+    const track = typeof body?.track === 'string' ? body.track : '';
+    if (event.tracks?.length && !event.tracks.some(item => item.name === track)) return replyError('Choose a track.');
+    const referralCode = event.referrals?.find(item => item.code === body?.ref)?.code;
+    const status = event.requiresApproval ? 'pending' : 'approved';
+    // A deterministic ID makes concurrent applications from the same account idempotent.
+    const requestId = new Types.ObjectId(createHash('sha256').update(eventId + ':' + String(user._id)).digest('hex').slice(0, 24));
+    const result = await Registration.findOneAndUpdate({ _id: requestId }, {
+      $setOnInsert: { ...filter, status, responses: answers, track, referralCode, entryCode: status === 'approved' && !event.isOnline ? newCode() : undefined },
+    }, { upsert: true, new: true, includeResultMetadata: true });
+    if (result.lastErrorObject?.upserted) {
+      await Notification.create({
+        userId: user._id,
+        title: status === 'approved' ? 'Registration confirmed' : 'Registration received',
+        message: 'Your registration for ' + event.title + (status === 'approved' ? ' is confirmed.' : ' is awaiting approval.'),
+      }).catch(error => console.error('Registration notification:', error));
+    }
+    return Response.json({ registration: result.value }, { status: result.lastErrorObject?.upserted ? 201 : 200 });
+  } catch (error) {
+    console.error('Register:', error);
+    return replyError('Could not complete your registration.', 500);
   }
 }

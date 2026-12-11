@@ -4,8 +4,14 @@ import { cookies } from 'next/headers';
 import dbConnect from './db';
 import { User, IUser } from './models';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'strot-super-secret-key-for-local-development-12345';
 const COOKIE_NAME = 'strot_session';
+
+function sessionSecret() {
+  const secret = process.env.JWT_SECRET;
+  if (secret) return secret;
+  if (process.env.NODE_ENV === 'production') throw new Error('Set JWT_SECRET for production sessions.');
+  return 'strot-super-secret-key-for-local-development-12345';
+}
 
 export interface TokenPayload {
   userId: string;
@@ -25,14 +31,14 @@ export async function comparePassword(password: string, hash: string): Promise<b
 
 // Sign JWT token
 export function signToken(payload: TokenPayload): string {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
+  return jwt.sign(payload, sessionSecret(), { expiresIn: '7d', algorithm: 'HS256' });
 }
 
 // Verify JWT token
 export function verifyToken(token: string): TokenPayload | null {
   try {
-    return jwt.verify(token, JWT_SECRET) as TokenPayload;
-  } catch (error) {
+    return jwt.verify(token, sessionSecret(), { algorithms: ['HS256'] }) as TokenPayload;
+  } catch {
     return null;
   }
 }

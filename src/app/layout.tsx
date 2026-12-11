@@ -1,92 +1,38 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import "./globals.css";
-import Header from "@/components/Header";
-import Logo from "@/components/Logo";
-import Link from "next/link";
+import type { Metadata } from 'next';
+import localFont from 'next/font/local';
+import Link from 'next/link';
+import Header, { Brand } from '@/components/Header';
+import './globals.css';
+import './header.css';
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+const geist = localFont({ src: './fonts/Geist.woff2', variable: '--font-geist', weight: '100 900', display: 'swap' });
 
 export const metadata: Metadata = {
-  title: "Strot — Tech Communities Operating System",
-  description: "Host, gather, and build. The sleek operating system for tech communities, hackathons, and developer meetups.",
-  icons: { icon: "/strot-mark.png", shortcut: "/strot-mark.png", apple: "/strot-mark.png" },
+  title: { default: 'Strot | Events for people who build', template: '%s | Strot' },
+  description: 'Discover hackathons, workshops, and meetups. Join a team or host your next event on Strot.',
+  icons: { icon: '/strot-mark.png', apple: '/strot-mark.png' },
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+const appearance = "try{document.documentElement.dataset.theme=localStorage.getItem('strot-theme')==='light'?'light':'dark'}catch{}";
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col" style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+    <html lang="en" className={geist.variable} suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: appearance }} /></head>
+      <body>
+        <a href="#main" className="skip-link">Skip to content</a>
         <Header />
-        <main style={{ flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
-          {children}
-        </main>
-        <footer style={{
-          borderTop: '1px solid var(--border)',
-          padding: '2.5rem 0 1.75rem 0',
-          backgroundColor: 'var(--background)',
-          color: 'var(--muted)',
-          fontSize: '0.8rem',
-          marginTop: 'auto',
-        }}>
-          <div className="container">
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: '1.25rem',
-              paddingBottom: '1.25rem',
-              borderBottom: '1px solid var(--border)',
-              marginBottom: '1.25rem',
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap' }}>
-                <Logo size={18} />
-                <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-                  <Link href="/events" className="nav-link">Discover</Link>
-                  <span style={{ color: 'var(--border)' }}>|</span>
-                  <Link href="/calendars" className="nav-link">Calendars</Link>
-                  <span style={{ color: 'var(--border)' }}>|</span>
-                  <span style={{ color: 'var(--faint)', cursor: 'default' }}>Pricing</span>
-                  <span style={{ color: 'var(--border)' }}>|</span>
-                  <span style={{ color: 'var(--faint)', cursor: 'default' }}>Help</span>
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: '1.25rem' }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--faint)' }}>Host tech gatherings and build communities</span>
-              </div>
-            </div>
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: '0.75rem',
-              fontSize: '0.75rem',
-              color: 'var(--faint)',
-            }}>
-              <div>&copy; {new Date().getFullYear()} Strot Inc. All rights reserved.</div>
-              <div style={{ display: 'flex', gap: '0.75rem' }}>
-                <span>Terms of Service</span>
-                <span>&bull;</span>
-                <span>Privacy Policy</span>
-              </div>
-            </div>
+        <main id="main">{children}</main>
+        <footer className="site-footer">
+          <div className="shell footer-grid">
+            <div><Brand /><p>Hackathons, workshops and meetups for people who like to build together.</p></div>
+            <div><h2>Explore</h2><Link href="/events">Events</Link><Link href="/archive">Past events</Link><Link href="/dashboard">My Programs</Link></div>
+            <div><h2>For organizers</h2><Link href="/host">Host an event</Link><Link href="/organizer">Organizer console</Link></div>
+            <div><h2>Community</h2><Link href="/calendars">Community calendars</Link><Link href="/signup">Create an account</Link></div>
+          </div>
+          <div className="shell footer-bottom">
+            <span>© {new Date().getFullYear()} Strot</span>
+            <a href="https://hack-shastra.vercel.app/">Built by HackShastra</a>
           </div>
         </footer>
       </body>

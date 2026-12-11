@@ -1,75 +1,34 @@
-import { NextRequest, NextResponse } from 'next/server';
-import dbConnect from '@/lib/db';
 import { Event, Registration, Team, Submission, Organization } from '@/lib/models';
 import { getCurrentUser } from '@/lib/auth';
+import { replyError } from '@/lib/event-server';
+import { managedCalendars } from '@/lib/hosting';
 
-export async function GET(req: NextRequest) {
+export async function GET() {
+  const user = await getCurrentUser();
+  if (!user) return replyError('Sign in to open the organizer console.', 401);
+  if (user.role !== 'organizer') return replyError('Enable hosting to open the organizer console.', 403);
+
   try {
-    const user = await getCurrentUser();
-    if (!user || user.role !== 'organizer') {
-      return NextResponse.json({ error: 'Unauthorized. Organizers only.' }, { status: 403 });
-    }
-
-    await dbConnect();
-
-    // 1. Fetch organizations owned by this organizer
-    const orgs = await Organization.find({ members: user._id });
-
-    // 2. Fetch events created by this organizer
-    const events = await Event.find({ organizerId: user._id })
-      .sort({ startDate: -1 })
-      .populate('organizationId', 'name slug');
-
-    const eventIds = events.map(e => e._id);
-
-    // 3. Fetch registrations for these events
-    const registrations = await Registration.find({ eventId: { $in: eventIds } })
-      .populate('eventId', 'title type')
-      .populate('userId', 'name email image')
-      .populate('teamId', 'name')
-      .sort({ createdAt: -1 });
-
-    // 4. Fetch teams for these events
-    const teams = await Team.find({ eventId: { $in: eventIds } })
-      .populate('eventId', 'title')
-      .populate('leaderId', 'name')
-      .populate('members', 'name email');
-
-    // 5. Fetch submissions for these events
-    const submissions = await Submission.find({ eventId: { $in: eventIds } })
-      .populate('eventId', 'title')
-      .populate({
-        path: 'teamId',
-        select: 'name members',
-        populate: { path: 'members', select: 'name' }
-      })
-      .sort({ createdAt: -1 });
-
-    // 6. Calculate total analytics metrics
+    const orgs = await Organization.find(managedCalendars(user._id)).select('name slug description website logo').sort('name').lean();
+    const events = await Event.find({
+      $or: [{ organizerId: user._id }, { organizationId: { $in: orgs.map(org => org._id) } }],
+    }).sort('-createdAt').populate('organizationId', 'name slug logo').lean();
+    const eventIds = events.map(event => event._id);
+    const [registrations, teams, submissions] = await Promise.all([
+      Registration.find({ eventId: { $in: eventIds } }).populate('userId', 'name email').populate('teamId', 'name').sort('-createdAt').lean(),
+      Team.find({ eventId: { $in: eventIds } }).populate('members', 'name').lean(),
+      Submission.find({ eventId: { $in: eventIds } }).populate('teamId', 'name').sort('-createdAt').lean(),
+    ]);
     const analytics = {
       totalEvents: events.length,
       totalRegistrations: registrations.length,
-      approvedRegistrations: registrations.filter(r => r.status === 'approved').length,
+      approvedRegistrations: registrations.filter(registration => registration.status === 'approved').length,
       totalTeams: teams.length,
       totalSubmissions: submissions.length,
     };
-
-    return NextResponse.json(
-      {
-        orgs,
-        events,
-        registrations,
-        teams,
-        submissions,
-        analytics,
-      },
-      { status: 200 }
-    );
-  } catch (error: any) {
-    console.error('Fetch dashboard details error:', error);
-    return NextResponse.json(
-      { error: error.message || 'Failed to fetch dashboard data' },
-      { status: 500 }
-    );
+    return Response.json({ orgs, events, registrations, teams, submissions, analytics, canReviewEvents: !!user.canReviewEvents });
+  } catch (error) {
+    console.error('Organizer console:', error);
+    return replyError('Could not load the organizer console.', 500);
   }
 }

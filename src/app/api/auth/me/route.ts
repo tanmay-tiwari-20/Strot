@@ -1,15 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 
-export async function GET(req: NextRequest) {
-  try {
-    const user = await getCurrentUser();
-    if (!user) {
-      return NextResponse.json({ user: null }, { status: 200 });
-    }
-    return NextResponse.json({ user }, { status: 200 });
-  } catch (error: any) {
-    console.error('API get current user error:', error);
-    return NextResponse.json({ error: 'Failed to retrieve session' }, { status: 500 });
-  }
+export async function GET() {
+  const user = await getCurrentUser();
+  return Response.json({
+    user: user ? { _id: String(user._id), name: user.name, email: user.email, role: user.role, canReviewEvents: !!user.canReviewEvents } : null,
+  });
 }

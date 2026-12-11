@@ -1,133 +1,60 @@
-import { NextRequest, NextResponse } from 'next/server';
-import dbConnect from '@/lib/db';
-import { Event, Registration, Team, Notification } from '@/lib/models';
+import { Types } from 'mongoose';
 import { getCurrentUser } from '@/lib/auth';
+import { Event, Notification, Registration, Team } from '@/lib/models';
+import { eventPhase, isCompetition } from '@/lib/events';
+import { newCode, replyError } from '@/lib/event-server';
 
-export async function POST(
-  req: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const user = await getCurrentUser();
+  if (!user) return replyError('Sign in to join a team.', 401);
+  const { id: eventId } = await params;
+  if (!Types.ObjectId.isValid(eventId)) return replyError('Event not found.', 404);
   try {
-    const user = await getCurrentUser();
-    if (!user) {
-      return NextResponse.json({ error: 'Unauthorized. Please login.' }, { status: 401 });
+    const [event, registration] = await Promise.all([
+      Event.findById(eventId),
+      Registration.findOne({ eventId, userId: user._id, status: 'approved' }),
+    ]);
+    if (!event || event.status !== 'published' || !isCompetition(event.type)) return replyError('Teams are unavailable for this event.', 404);
+    if (eventPhase(event) === 'past') return replyError('This event has ended.', 409);
+    if (!registration) return replyError('An approved registration is required.', 403);
+    if (registration.teamId) return replyError('You already have a team.', 409);
+
+    const body = await req.json();
+    const size = event.teamSize ?? 4;
+    const teamName = typeof body?.teamName === 'string' ? body.teamName.trim().slice(0, 80) : '';
+    const code = typeof body?.teamId === 'string' ? body.teamId.trim() : '';
+    const createsTeam = body?.action === 'create';
+    if (!createsTeam && body?.action !== 'join') return replyError('Choose a team action.');
+    if (createsTeam && !teamName) return replyError('Give your team a name.');
+    if (!createsTeam && !code) return replyError('Enter a team invite code.');
+    if (createsTeam && await Team.findOne({ eventId, name: teamName }).collation({ locale: 'en', strength: 2 }).select('_id')) {
+      return replyError('That team name is taken.', 409);
+    }
+    const invite = [
+      { inviteCode: code.toUpperCase() },
+      ...(Types.ObjectId.isValid(code) ? [{ _id: code, inviteCode: { $exists: false } }] : []),
+    ];
+    const team = createsTeam
+      ? await Team.create({ name: teamName, eventId, leaderId: user._id, members: [user._id], inviteCode: newCode(4) })
+      : await Team.findOneAndUpdate({
+        eventId, $or: invite, members: { $ne: user._id }, $expr: { $lt: [{ $size: '$members' }, size] },
+      }, { $addToSet: { members: user._id } }, { new: true });
+    if (!team) return replyError('That team code is invalid or the team is full.', 409);
+
+    const saved = await Registration.updateOne({ _id: registration._id, status: 'approved', teamId: null }, { $set: { teamId: team._id } });
+    if (!saved.modifiedCount) {
+      if (createsTeam) await Team.deleteOne({ _id: team._id, members: [user._id] });
+      else await Team.updateOne({ _id: team._id }, { $pull: { members: user._id } });
+      return replyError('Your registration changed. Refresh to see your team.', 409);
     }
 
-    const { id: eventId } = await context.params;
-    await dbConnect();
-
-    // Check if event exists
-    const event = await Event.findById(eventId);
-    if (!event) {
-      return NextResponse.json({ error: 'Event not found.' }, { status: 404 });
-    }
-
-    // Check if registered
-    const registration = await Registration.findOne({ eventId, userId: user._id });
-    if (!registration) {
-      return NextResponse.json(
-        { error: 'You must register for the event first before forming a team.' },
-        { status: 400 }
-      );
-    }
-
-    if (registration.teamId) {
-      return NextResponse.json(
-        { error: 'You are already in a team for this event.' },
-        { status: 400 }
-      );
-    }
-
-    const { action, teamName, teamId } = await req.json();
-
-    if (action === 'create') {
-      if (!teamName || teamName.trim() === '') {
-        return NextResponse.json({ error: 'Team name is required.' }, { status: 400 });
-      }
-
-      // Check if team name already taken for this event
-      const nameExists = await Team.findOne({ eventId, name: { $regex: new RegExp(`^${teamName.trim()}$`, 'i') } });
-      if (nameExists) {
-        return NextResponse.json({ error: 'A team with this name already exists for this event.' }, { status: 400 });
-      }
-
-      // Create Team
-      const team = await Team.create({
-        name: teamName.trim(),
-        eventId: event._id,
-        leaderId: user._id,
-        members: [user._id],
-        createdAt: new Date(),
-      });
-
-      // Update Registration
-      registration.teamId = team._id;
-      await registration.save();
-
-      // Notify User
-      await Notification.create({
-        userId: user._id,
-        title: 'Team Created',
-        message: `You created team "${team.name}" for "${event.title}".`,
-        read: false,
-        createdAt: new Date(),
-      });
-
-      return NextResponse.json(
-        { message: 'Team created successfully', team },
-        { status: 201 }
-      );
-    } else if (action === 'join') {
-      if (!teamId) {
-        return NextResponse.json({ error: 'Team ID is required to join.' }, { status: 400 });
-      }
-
-      // Find Team
-      const team = await Team.findById(teamId);
-      if (!team || team.eventId.toString() !== eventId) {
-        return NextResponse.json({ error: 'Team not found or belongs to another event.' }, { status: 404 });
-      }
-
-      // Check capacity: e.g. Max 4 members
-      if (team.members.length >= 4) {
-        return NextResponse.json({ error: 'This team is already full (maximum 4 members).' }, { status: 400 });
-      }
-
-      // Add to team members
-      team.members.push(user._id);
-      await team.save();
-
-      // Update Registration
-      registration.teamId = team._id;
-      await registration.save();
-
-      // Notify User
-      await Notification.create({
-        userId: user._id,
-        title: 'Joined Team',
-        message: `You joined team "${team.name}" for "${event.title}".`,
-        read: false,
-        createdAt: new Date(),
-      });
-
-      // Notify Leader
-      await Notification.create({
-        userId: team.leaderId,
-        title: 'New Team Member',
-        message: `${user.name} joined your team "${team.name}".`,
-        read: false,
-        createdAt: new Date(),
-      });
-
-      return NextResponse.json(
-        { message: 'Successfully joined team', team },
-        { status: 200 }
-      );
-    } else {
-      return NextResponse.json({ error: 'Invalid action. Must be create or join.' }, { status: 400 });
-    }
-  } catch (error: any) {
-    console.error('Team API error:', error);
-    return NextResponse.json({ error: error.message || 'Failed to perform team action' }, { status: 500 });
+    await Notification.create({
+      userId: user._id, title: createsTeam ? 'Team created' : 'Team joined',
+      message: 'You are part of ' + team.name + ' for ' + event.title + '.',
+    }).catch(error => console.error('Team notification:', error));
+    return Response.json({ team }, { status: createsTeam ? 201 : 200 });
+  } catch (error) {
+    console.error('Team:', error);
+    return replyError('Could not update your team.', 500);
   }
 }

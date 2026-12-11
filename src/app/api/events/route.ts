@@ -1,117 +1,62 @@
-import { NextRequest, NextResponse } from 'next/server';
 import dbConnect from '@/lib/db';
-import { Event } from '@/lib/models';
+import { Event, Organization } from '@/lib/models';
 import { getCurrentUser } from '@/lib/auth';
+import { publicStatuses } from '@/lib/events';
+import { newCode, readEventInput, registrationCounts, replyError, slugFrom } from '@/lib/event-server';
+import { managedCalendars } from '@/lib/hosting';
+import type { FilterQuery } from 'mongoose';
+import type { IEvent } from '@/lib/models';
 
-// Utility helper to create a URL slug from title
-function generateSlug(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^\w ]+/g, '')
-    .replace(/ +/g, '-');
-}
-
-export async function GET(req: NextRequest) {
+export async function GET(req: Request) {
   try {
     await dbConnect();
     const { searchParams } = new URL(req.url);
     const type = searchParams.get('type');
-    const search = searchParams.get('search');
+    const search = searchParams.get('search')?.trim().slice(0, 180);
     const orgSlug = searchParams.get('orgSlug');
-    const filter: any = { status: 'published' };
+    const filter: FilterQuery<IEvent> = { status: { $in: publicStatuses } };
 
-    if (type && type !== 'all') {
-      filter.type = type;
-    }
-
+    if (type && type !== 'all') filter.type = type;
     if (search) {
-      filter.$or = [
-        { title: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } },
-        { location: { $regex: search, $options: 'i' } },
-      ];
+      const pattern = new RegExp(search.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&'), 'i');
+      filter.$or = [{ title: pattern }, { description: pattern }, { location: pattern }];
     }
-
-    let events = await Event.find(filter)
-      .sort({ startDate: 1 })
-      .populate('organizerId', 'name image')
-      .populate('organizationId', 'name slug logo');
-
-    // Filter by organization slug client-side or database-side if populating
     if (orgSlug) {
-      events = events.filter(
-        (event: any) => event.organizationId?.slug === orgSlug
-      );
+      const org = await Organization.findOne({ slug: orgSlug }).select('_id');
+      if (!org) return Response.json({ events: [] });
+      filter.organizationId = org._id;
     }
 
-    return NextResponse.json({ events }, { status: 200 });
-  } catch (error: any) {
-    console.error('Fetch events error:', error);
-    return NextResponse.json({ error: 'Failed to fetch events' }, { status: 500 });
+    const events = await Event.find(filter).sort('startDate')
+      .select('-reviewNote -referrals -views')
+      .populate('organizerId', 'name image').populate('organizationId', 'name slug logo').lean();
+    const counts = await registrationCounts(events.map(event => event._id));
+    return Response.json({
+      events: events.map(event => ({ ...event, registrationCount: counts.get(String(event._id)) ?? 0 })),
+    });
+  } catch (error) {
+    console.error('Fetch events:', error);
+    return replyError('Could not load the events.', 500);
   }
 }
 
-export async function POST(req: NextRequest) {
+export async function POST(req: Request) {
+  const user = await getCurrentUser();
+  if (!user || user.role !== 'organizer') return replyError('Start hosting to create an event.', 403);
   try {
-    const user = await getCurrentUser();
-    if (!user || user.role !== 'organizer') {
-      return NextResponse.json({ error: 'Unauthorized. Organizers only.' }, { status: 403 });
+    const body = await req.json();
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return replyError('Enter your event details.');
+    const input = readEventInput(body);
+    if (typeof input === 'string') return replyError(input);
+    if (input.organizationId && !await Organization.exists({ _id: input.organizationId, ...managedCalendars(user._id) })) {
+      return replyError('Choose a calendar you manage.', 403);
     }
-
-    await dbConnect();
-    const data = await req.json();
-    const {
-      title,
-      description,
-      banner,
-      type,
-      organizationId,
-      startDate,
-      endDate,
-      location,
-      isOnline,
-      capacity,
-      registrationForm,
-      rounds,
-    } = data;
-
-    if (!title || !description || !type || !startDate || !endDate || !location) {
-      return NextResponse.json(
-        { error: 'Required fields missing: title, description, type, startDate, endDate, location' },
-        { status: 400 }
-      );
-    }
-
-    const baseSlug = generateSlug(title);
-    let slug = baseSlug;
-    let counter = 1;
-    while (await Event.findOne({ slug })) {
-      slug = `${baseSlug}-${counter}`;
-      counter++;
-    }
-
-    const newEvent = await Event.create({
-      title,
-      slug,
-      description,
-      banner: banner || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800&h=450&fit=crop&q=80',
-      type,
-      organizerId: user._id,
-      organizationId: organizationId || undefined,
-      startDate: new Date(startDate),
-      endDate: new Date(endDate),
-      location,
-      isOnline: !!isOnline,
-      capacity: Number(capacity) || 100,
-      registrationForm: registrationForm || [],
-      rounds: rounds || [],
-      status: 'published',
-      createdAt: new Date(),
-    });
-
-    return NextResponse.json({ message: 'Event created successfully', event: newEvent }, { status: 201 });
-  } catch (error: any) {
-    console.error('Create event error:', error);
-    return NextResponse.json({ error: error.message || 'Failed to create event' }, { status: 500 });
+    const base = slugFrom(input.title, 'event');
+    const slug = await Event.exists({ slug: base }) ? base + '-' + newCode(4).toLowerCase() : base;
+    const event = await Event.create({ ...input, slug, organizerId: user._id, status: 'draft', resultsPublishedAt: null });
+    return Response.json({ message: 'Draft saved.', event }, { status: 201 });
+  } catch (error) {
+    console.error('Create event:', error);
+    return replyError('Could not save the draft.', 500);
   }
 }

@@ -1,58 +1,27 @@
-import { NextRequest, NextResponse } from 'next/server';
-import dbConnect from '@/lib/db';
-import { Submission, Team, Notification } from '@/lib/models';
+import { Types } from 'mongoose';
 import { getCurrentUser } from '@/lib/auth';
+import { Event, Submission } from '@/lib/models';
+import { canManageEvent } from '@/lib/hosting';
+import { replyError } from '@/lib/event-server';
 
-export async function PUT(
-  req: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const user = await getCurrentUser();
+  if (!user || user.role !== 'organizer') return replyError('Organizer access is required.', 403);
+  const { id } = await params;
+  if (!Types.ObjectId.isValid(id)) return replyError('Submission not found.', 404);
   try {
-    const user = await getCurrentUser();
-    if (!user || user.role !== 'organizer') {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
-    }
-
-    const { id: submissionId } = await context.params;
     const { score, feedback } = await req.json();
-
-    if (score === undefined || score < 0 || score > 100) {
-      return NextResponse.json({ error: 'Score must be a number between 0 and 100' }, { status: 400 });
-    }
-
-    await dbConnect();
-
-    const submission = await Submission.findById(submissionId).populate('eventId');
-    if (!submission) {
-      return NextResponse.json({ error: 'Submission not found' }, { status: 404 });
-    }
-
-    const event = submission.eventId as any;
-    if (event.organizerId.toString() !== user._id.toString()) {
-      return NextResponse.json({ error: 'Forbidden. You do not own this event.' }, { status: 403 });
-    }
-
-    submission.score = Number(score);
-    submission.feedback = feedback || '';
+    if (typeof score !== 'number' || !Number.isFinite(score) || score < 0 || score > 100) return replyError('Enter a score between 0 and 100.');
+    const submission = await Submission.findById(id);
+    if (!submission) return replyError('Submission not found.', 404);
+    const event = await Event.findById(submission.eventId);
+    if (!event || !await canManageEvent(event, user._id)) return replyError('Organizer access is required.', 403);
+    submission.score = score;
+    submission.feedback = typeof feedback === 'string' ? feedback.trim().slice(0, 3000) : '';
     await submission.save();
-
-    // Notify team members
-    const team = await Team.findById(submission.teamId);
-    if (team) {
-      for (const memberId of team.members) {
-        await Notification.create({
-          userId: memberId,
-          title: 'Project Evaluated',
-          message: `Your submission for "${event.title}" has been graded. Score: ${score}/100.`,
-          read: false,
-          createdAt: new Date(),
-        });
-      }
-    }
-
-    return NextResponse.json({ message: 'Submission scored successfully', submission }, { status: 200 });
-  } catch (error: any) {
-    console.error('Score submission error:', error);
-    return NextResponse.json({ error: error.message || 'Failed to score submission' }, { status: 500 });
+    return Response.json({ submission });
+  } catch (error) {
+    console.error('Score submission:', error);
+    return replyError('Could not save the score.', 500);
   }
 }

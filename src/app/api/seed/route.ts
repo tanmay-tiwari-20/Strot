@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
+import type { Types } from 'mongoose';
 import dbConnect from '@/lib/db';
 import {
   User,
@@ -16,32 +17,22 @@ import { hashPassword } from '@/lib/auth';
 const DAY = 1000 * 60 * 60 * 24;
 const HOUR = 1000 * 60 * 60;
 
-export async function GET(req: NextRequest) {
+export async function POST() {
+  const localDatabase = /^mongodb:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?\/[a-z0-9_-]+(?:\?|$)/i.test(process.env.MONGODB_URI ?? '');
+  if (process.env.NODE_ENV !== 'development' || process.env.STROT_ENABLE_DEMO_SEED !== 'true' || !localDatabase) {
+    return NextResponse.json({ error: 'Demo data is unavailable.' }, { status: 404 });
+  }
   try {
     await dbConnect();
 
-    const { searchParams } = new URL(req.url);
-    const force = searchParams.get('force') === 'true';
-
-    const userCount = await User.countDocuments();
-    if (userCount > 0 && !force) {
+    const counts = await Promise.all([User, Organization, Event, Registration, Team, Submission, Announcement, Notification]
+      .map(model => model.estimatedDocumentCount()));
+    if (counts.some(count => count > 0)) {
       return NextResponse.json({
-        message: 'Database is already seeded. Access /api/seed?force=true to reset and re-seed.',
+        message: 'Demo data can only be added to an empty local database.',
         seeded: false,
-      });
+      }, { status: 409 });
     }
-
-    // 1. Clear everything
-    await Promise.all([
-      User.deleteMany({}),
-      Organization.deleteMany({}),
-      Event.deleteMany({}),
-      Registration.deleteMany({}),
-      Team.deleteMany({}),
-      Submission.deleteMany({}),
-      Announcement.deleteMany({}),
-      Notification.deleteMany({}),
-    ]);
 
     const now = new Date();
     const pw = await hashPassword('password123');
@@ -62,7 +53,7 @@ export async function GET(req: NextRequest) {
       tom, // attendee
     ] = await User.create([
       {
-        name: 'Alex Rivers', email: 'organizer@strot.build', password: pw, role: 'organizer',
+        name: 'Alex Rivers', email: 'organizer@strot.build', password: pw, role: 'organizer', canReviewEvents: true,
         image: 'https://i.pravatar.cc/150?img=12',
         bio: 'Tech community builder & DevRel manager. Organizing developer events since 2020.',
         socialLinks: { twitter: 'alex_builds', github: 'alexrivers', website: 'https://strot.build' },
@@ -123,8 +114,6 @@ export async function GET(req: NextRequest) {
       },
     ]);
 
-    const attendees = [devin, sarah, leo, nina, omar, priya, tom];
-
     // ========================================================
     // 3. ORGANIZATIONS
     // ========================================================
@@ -161,11 +150,6 @@ export async function GET(req: NextRequest) {
     // ========================================================
     // 4. EVENTS — one of every supported type
     // ========================================================
-    const baseForm = [
-      { label: 'GitHub Profile', type: 'url', required: true },
-      { label: 'Experience Level', type: 'text', required: true },
-    ];
-
     const [
       workshopEvent,
       hackathonEvent,
@@ -304,13 +288,15 @@ Keynotes, breakout sessions, and an evening social.`,
           { id: 'r1', name: 'Submission', description: 'Final repo & demo.', deadline: new Date(now.getTime() - 28 * DAY) },
         ],
         status: 'completed',
+        resultsPublishedAt: new Date(now.getTime() - 27 * DAY),
+        certificatesIssuedAt: new Date(now.getTime() - 27 * DAY),
       },
     ]);
 
     // ========================================================
     // 5. REGISTRATIONS — every status represented
     // ========================================================
-    const reg = (eventId: any, userId: any, status: string, responses: Record<string, string>, teamId?: any) =>
+    const reg = (eventId: Types.ObjectId, userId: Types.ObjectId, status: string, responses: Record<string, string>, teamId?: Types.ObjectId) =>
       ({ eventId, userId, status, responses: new Map(Object.entries(responses)), teamId, createdAt: new Date() });
 
     // Workshop — mostly approved, one pending
@@ -353,6 +339,7 @@ Keynotes, breakout sessions, and an evening social.`,
     await Registration.create(reg(hackathonEvent._id, priya._id, 'pending', { 'GitHub Profile': 'https://github.com/priyanair', 'Experience Level': 'Intermediate', 'Looking for a Team?': 'true' }));
 
     // Past hackathon — approved (completed event)
+    await Registration.create(reg(pastHackathon._id, devin._id, 'approved', { 'GitHub Profile': 'https://github.com/devincoder' }));
     const pastRegSarah = await Registration.create(reg(pastHackathon._id, sarah._id, 'approved', { 'GitHub Profile': 'https://github.com/schen' }));
     const pastRegPriya = await Registration.create(reg(pastHackathon._id, priya._id, 'approved', { 'GitHub Profile': 'https://github.com/priyanair' }));
     const pastRegTom = await Registration.create(reg(pastHackathon._id, tom._id, 'approved', { 'GitHub Profile': 'https://github.com/tombecker' }));
@@ -465,10 +452,10 @@ Keynotes, breakout sessions, and an evening social.`,
         attendee: { email: 'user@strot.build', password: 'password123' },
       },
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Seeding error:', error);
     return NextResponse.json(
-      { error: error.message || 'An error occurred during seeding' },
+      { error: 'An error occurred during seeding' },
       { status: 500 }
     );
   }

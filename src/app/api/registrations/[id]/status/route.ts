@@ -1,54 +1,39 @@
-import { NextRequest, NextResponse } from 'next/server';
-import dbConnect from '@/lib/db';
-import { Registration, Event, Notification } from '@/lib/models';
+import { Types } from 'mongoose';
 import { getCurrentUser } from '@/lib/auth';
+import { Registration, Event, Notification } from '@/lib/models';
+import { newCode, replyError } from '@/lib/event-server';
+import { canManageEvent } from '@/lib/hosting';
 
-export async function PUT(
-  req: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const user = await getCurrentUser();
+  if (!user || user.role !== 'organizer') return replyError('Organizer access is required.', 403);
+  const { id } = await params;
+  if (!Types.ObjectId.isValid(id)) return replyError('Registration not found.', 404);
   try {
-    const user = await getCurrentUser();
-    if (!user || user.role !== 'organizer') {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
-    }
-
-    const { id: registrationId } = await context.params;
     const { status } = await req.json();
-
-    if (status !== 'approved' && status !== 'rejected' && status !== 'pending') {
-      return NextResponse.json({ error: 'Invalid status' }, { status: 400 });
+    if (!['approved', 'rejected', 'pending'].includes(status)) return replyError('Choose a registration status.');
+    const current = await Registration.findById(id);
+    if (!current) return replyError('Registration not found.', 404);
+    const event = await Event.findById(current.eventId);
+    if (!event || !await canManageEvent(event, user._id)) return replyError('That registration belongs to another organizer.', 403);
+    if (current.checkedInAt && status !== 'approved') return replyError('This attendee has already checked in.', 409);
+    if (current.status !== 'approved' && status === 'approved' && event.capacity) {
+      const count = await Registration.countDocuments({ eventId: event._id, status: 'approved' });
+      if (count >= event.capacity) return replyError('The event has reached capacity.', 409);
     }
-
-    await dbConnect();
-
-    // Check registration exists
-    const reg = await Registration.findById(registrationId).populate('eventId');
-    if (!reg) {
-      return NextResponse.json({ error: 'Registration not found' }, { status: 404 });
+    const reg = await Registration.findOneAndUpdate({ _id: id, status: current.status, ...(!current.checkedInAt && { checkedInAt: null }) }, {
+      $set: { status, ...(status === 'approved' && !event.isOnline && !current.entryCode ? { entryCode: newCode() } : {}) },
+    }, { new: true });
+    if (!reg) return replyError('This registration changed. Refresh and try again.', 409);
+    if (current.status !== status) {
+      await Notification.create({
+        userId: reg.userId, title: 'Registration ' + status,
+        message: 'Your registration for ' + event.title + ' is ' + status + '.',
+      }).catch(error => console.error('Registration status notification:', error));
     }
-
-    const event = reg.eventId as any;
-    // Check if current user is organizer of the event
-    if (event.organizerId.toString() !== user._id.toString()) {
-      return NextResponse.json({ error: 'Forbidden. You do not own this event.' }, { status: 403 });
-    }
-
-    reg.status = status;
-    await reg.save();
-
-    // Create Notification for the attendee
-    await Notification.create({
-      userId: reg.userId,
-      title: `Registration ${status === 'approved' ? 'Approved' : 'Updated'}`,
-      message: `Your registration for "${event.title}" has been ${status}.`,
-      read: false,
-      createdAt: new Date(),
-    });
-
-    return NextResponse.json({ message: 'Registration status updated successfully', reg }, { status: 200 });
-  } catch (error: any) {
-    console.error('Update registration status error:', error);
-    return NextResponse.json({ error: error.message || 'Failed to update status' }, { status: 500 });
+    return Response.json({ reg });
+  } catch (error) {
+    console.error('Set registration status:', error);
+    return replyError('Could not update the registration.', 500);
   }
 }

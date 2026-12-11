@@ -7,6 +7,7 @@ export interface IUser extends Document {
   password?: string; // Hashed password for simple auth
   image?: string;
   role: 'organizer' | 'user';
+  canReviewEvents?: boolean;
   bio?: string;
   socialLinks?: {
     twitter?: string;
@@ -22,6 +23,7 @@ const UserSchema = new Schema<IUser>({
   password: { type: String },
   image: { type: String, default: '' },
   role: { type: String, enum: ['organizer', 'user'], default: 'user' },
+  canReviewEvents: Boolean,
   bio: { type: String, default: '' },
   socialLinks: {
     twitter: { type: String, default: '' },
@@ -44,6 +46,8 @@ export interface IOrganization extends Document {
   };
   followers: mongoose.Types.ObjectId[];
   members: mongoose.Types.ObjectId[];
+  ownerId?: mongoose.Types.ObjectId;
+  admins?: mongoose.Types.ObjectId[];
   createdAt: Date;
 }
 
@@ -59,6 +63,8 @@ const OrganizationSchema = new Schema<IOrganization>({
   },
   followers: [{ type: Schema.Types.ObjectId, ref: 'User' }],
   members: [{ type: Schema.Types.ObjectId, ref: 'User' }],
+  ownerId: { type: Schema.Types.ObjectId, ref: 'User' },
+  admins: [{ type: Schema.Types.ObjectId, ref: 'User' }],
   createdAt: { type: Date, default: Date.now },
 });
 
@@ -75,6 +81,8 @@ interface IRound {
   name: string;
   description: string;
   deadline: Date;
+  opensAt?: Date;
+  acceptsSubmissions?: boolean;
 }
 
 // Event Schema
@@ -83,6 +91,18 @@ export interface IEvent extends Document {
   slug: string;
   description: string;
   banner?: string;
+  summary?: string;
+  tracks?: { name: string; description: string }[];
+  prizes?: string;
+  registrationDeadline?: Date;
+  requiresApproval?: boolean;
+  teamSize?: number;
+  reviewNote?: string;
+  resultsPublishedAt?: Date | null;
+  certificatesIssuedAt?: Date;
+  winnerIds?: mongoose.Types.ObjectId[];
+  referrals?: { code: string; label: string; visits: number }[];
+  views?: number;
   type: 'meetup' | 'hackathon' | 'ctf' | 'workshop' | 'webinar' | 'conference';
   organizerId: mongoose.Types.ObjectId;
   organizationId?: mongoose.Types.ObjectId;
@@ -93,7 +113,7 @@ export interface IEvent extends Document {
   capacity: number;
   registrationForm: IRegistrationField[];
   rounds: IRound[];
-  status: 'draft' | 'published' | 'completed';
+  status: 'draft' | 'review' | 'published' | 'completed';
   createdAt: Date;
 }
 
@@ -102,6 +122,18 @@ const EventSchema = new Schema<IEvent>({
   slug: { type: String, required: true, unique: true },
   description: { type: String, required: true },
   banner: { type: String, default: '' },
+  summary: String,
+  tracks: [{ name: { type: String, required: true }, description: String }],
+  prizes: String,
+  registrationDeadline: Date,
+  requiresApproval: Boolean,
+  teamSize: Number,
+  reviewNote: String,
+  resultsPublishedAt: Date,
+  certificatesIssuedAt: Date,
+  winnerIds: [{ type: Schema.Types.ObjectId, ref: 'Submission' }],
+  referrals: [{ code: String, label: String, visits: { type: Number, default: 0 } }],
+  views: Number,
   type: {
     type: String,
     enum: ['meetup', 'hackathon', 'ctf', 'workshop', 'webinar', 'conference'],
@@ -127,11 +159,13 @@ const EventSchema = new Schema<IEvent>({
       name: { type: String, required: true },
       description: { type: String, default: '' },
       deadline: { type: Date, required: true },
+      opensAt: Date,
+      acceptsSubmissions: Boolean,
     },
   ],
   status: {
     type: String,
-    enum: ['draft', 'published', 'completed'],
+    enum: ['draft', 'review', 'published', 'completed'],
     default: 'published',
   },
   createdAt: { type: Date, default: Date.now },
@@ -144,6 +178,10 @@ export interface IRegistration extends Document {
   teamId?: mongoose.Types.ObjectId;
   status: 'pending' | 'approved' | 'rejected';
   responses: Map<string, string>;
+  track?: string;
+  entryCode?: string;
+  checkedInAt?: Date;
+  referralCode?: string;
   createdAt: Date;
 }
 
@@ -153,6 +191,10 @@ const RegistrationSchema = new Schema<IRegistration>({
   teamId: { type: Schema.Types.ObjectId, ref: 'Team' },
   status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'approved' }, // Meetups default approved, hackathons can require approval
   responses: { type: Map, of: String },
+  track: String,
+  entryCode: String,
+  checkedInAt: Date,
+  referralCode: String,
   createdAt: { type: Date, default: Date.now },
 });
 
@@ -161,6 +203,7 @@ export interface ITeam extends Document {
   name: string;
   eventId: mongoose.Types.ObjectId;
   leaderId: mongoose.Types.ObjectId;
+  inviteCode?: string;
   members: mongoose.Types.ObjectId[];
   createdAt: Date;
 }
@@ -169,6 +212,7 @@ const TeamSchema = new Schema<ITeam>({
   name: { type: String, required: true },
   eventId: { type: Schema.Types.ObjectId, ref: 'Event', required: true },
   leaderId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  inviteCode: String,
   members: [{ type: Schema.Types.ObjectId, ref: 'User' }],
   createdAt: { type: Date, default: Date.now },
 });
