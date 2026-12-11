@@ -1,0 +1,193 @@
+.footer {
+  margin-top: clamp(3rem, 8vw, 7rem);
+}
+
+.card {
+  padding: clamp(1.5rem, 4vw, 3rem);
+  border: 1px solid var(--line);
+  border-radius: clamp(1.55rem, 3vw, 2rem);
+  background:
+    radial-gradient(ellipse at 0 0, color-mix(in srgb, var(--brand) 9%, transparent), transparent 62%),
+    var(--surface);
+  box-shadow: inset 0 1px color-mix(in srgb, var(--text) 4%, transparent), var(--shadow);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.26fr);
+  gap: clamp(1.75rem, 4vw, 3.75rem);
+}
+
+.identity > a:first-child img {
+  width: 116px;
+  height: auto;
+}
+
+.identity p {
+  max-width: 31ch;
+  margin: 14px 0 19px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.email {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.email span { overflow-wrap: anywhere; }
+.email svg { flex: none; transition: transform .2s ease; }
+.email:is(:hover, :focus-visible) svg { transform: translate(2px, -2px); }
+
+.socials {
+  display: flex;
+  gap: 8px;
+  margin-top: 21px;
+}
+
+.socials a {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--glass);
+  color: var(--muted);
+  transition: color .18s, background-color .18s, border-color .18s, transform .18s;
+}
+
+.socials a:is(:hover, :focus-visible) {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent2);
+}
+
+.linkedin {
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  padding: 0 2px;
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 13px;
+}
+
+.navigation {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+}
+
+.navigation h2 {
+  margin-bottom: 14px;
+  font-size: 14px;
+  font-weight: 680;
+  letter-spacing: -.01em;
+}
+
+.navigation ul {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.navigation a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-top: clamp(1.95rem, 4vw, 3rem);
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.bottom small { font-size: inherit; }
+
+.utilities {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px clamp(12px, 2vw, 23px);
+}
+
+.utilities > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+}
+
+.email, .navigation a, .utilities a {
+  text-decoration: underline 1px transparent;
+  text-underline-offset: .3em;
+  transition: color .18s, text-decoration-color .18s;
+}
+
+.email:is(:hover, :focus-visible),
+.navigation a:is(:hover, :focus-visible),
+.utilities a:is(:hover, :focus-visible) {
+  color: var(--accent2);
+  text-decoration-color: currentColor;
+}
+
+.appearance {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  padding: 5px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--glass);
+  color: var(--muted);
+  transition: color .18s, background-color .18s, border-color .18s;
+}
+
+.appearance:is(:hover, :focus-visible) {
+  border-color: var(--accent);
+  background: var(--raised);
+  color: var(--text);
+}
+
+.wordmark {
+  margin-top: clamp(1.25rem, 3vw, 2.75rem);
+  height: .67em;
+  overflow: clip;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--text) 18%, transparent), transparent 98%);
+  background-clip: text;
+  color: transparent;
+  font-size: clamp(5.5rem, 20vw, 16rem);
+  font-weight: 820;
+  letter-spacing: -.085em;
+  line-height: .91;
+  text-align: center;
+  user-select: none;
+}
+
+@media (max-width: 840px) {
+  .grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 540px) {
+  .navigation { grid-template-columns: 1fr; gap: 24px; }
+  .navigation h2 { margin-bottom: 7px; }
+  .utilities { width: 100%; }
+}

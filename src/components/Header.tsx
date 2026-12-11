@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ArrowUpRight, Bell, CalendarDays, ChevronDown, ClipboardList, LayoutDashboard, Megaphone, Moon, Sun, Ticket } from 'lucide-react';
+import { ArrowUpRight, Bell, CalendarDays, ChevronDown, ClipboardList, LayoutDashboard, Megaphone, Ticket } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import Logo from './Logo';
+import ThemeToggle from './ThemeToggle';
 import { requestJson, useJson } from '@/lib/client';
 
 type Viewer = { canReviewEvents?: boolean };
@@ -139,12 +140,6 @@ export default function Header() {
     setInbox(value => !value);
   }
 
-  function toggleTheme() {
-    const theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
-    document.documentElement.dataset.theme = theme;
-    try { localStorage.setItem('strot-theme', theme); } catch { /* Theme still applies for this page. */ }
-  }
-
   async function signOut() {
     setNotice('');
     try {
@@ -202,10 +197,7 @@ export default function Header() {
               ))}
             </div>
             <div className="nav-actions">
-              <button type="button" className="icon-button theme-button" aria-label="Switch color theme" title="Switch color theme" onClick={toggleTheme}>
-                <Moon className="show-dark" size={17} aria-hidden="true" />
-                <Sun className="show-light" size={17} aria-hidden="true" />
-              </button>
+              <ThemeToggle className="icon-button" />
               <Link className="button button-quiet nav-host nav-desktop-action" href="/host">Host</Link>
               {user ? <>
                 <Link className="button button-primary nav-desktop-action" href="/dashboard">My Programs</Link>

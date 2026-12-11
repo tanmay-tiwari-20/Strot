@@ -77,18 +77,6 @@
 .nav-link[aria-expanded="true"] svg { transform: rotate(180deg); }
 .nav-actions .button { min-height: 36px; padding: 6px 14px; border-radius: 999px; font-size: 13px; }
 .site-header[data-scrolled]:not([data-expanded]) .nav-host { display: none; }
-.theme-button svg {
-  position: absolute;
-  opacity: 0;
-  transform: rotate(-35deg) scale(.7);
-  transition: opacity .18s, transform .25s var(--nav-ease);
-}
-:root:not([data-theme="light"]) .theme-button .show-dark,
-:root[data-theme="light"] .theme-button .show-light {
-  opacity: 1;
-  transform: none;
-}
-
 .nav-expansion {
   display: grid;
   grid-template-rows: 0fr;

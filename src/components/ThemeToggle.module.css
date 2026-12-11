@@ -1,0 +1,24 @@
+.icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  color: var(--text);
+}
+
+.icon svg {
+  grid-area: 1 / 1;
+  opacity: 0;
+  transform: rotate(-35deg) scale(.7);
+  transition: opacity .18s, transform .25s cubic-bezier(.22, 1, .36, 1);
+}
+
+:global(html:not([data-theme="light"])) .moon,
+:global(html[data-theme="light"]) .sun {
+  opacity: 1;
+  transform: none;
+}
+
+:global(html[data-theme="light"]) .switchToLight,
+:global(html:not([data-theme="light"])) .switchToDark {
+  display: none;
+}

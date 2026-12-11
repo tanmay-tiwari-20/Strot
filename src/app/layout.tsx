@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import localFont from 'next/font/local';
-import Link from 'next/link';
-import Header, { Brand } from '@/components/Header';
+import Footer from '@/components/Footer';
+import Header from '@/components/Header';
 import './globals.css';
 import './header.css';
 
@@ -23,18 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <a href="#main" className="skip-link">Skip to content</a>
         <Header />
         <main id="main">{children}</main>
-        <footer className="site-footer">
-          <div className="shell footer-grid">
-            <div><Brand /><p>Hackathons, workshops and meetups for people who like to build together.</p></div>
-            <div><h2>Explore</h2><Link href="/events">Events</Link><Link href="/archive">Past events</Link><Link href="/dashboard">My Programs</Link></div>
-            <div><h2>For organizers</h2><Link href="/host">Host an event</Link><Link href="/organizer">Organizer console</Link></div>
-            <div><h2>Community</h2><Link href="/calendars">Community calendars</Link><Link href="/signup">Create an account</Link></div>
-          </div>
-          <div className="shell footer-bottom">
-            <span>© {new Date().getFullYear()} Strot</span>
-            <a href="https://hack-shastra.vercel.app/">Built by HackShastra</a>
-          </div>
-        </footer>
+        <Footer />
       </body>
     </html>
   );
